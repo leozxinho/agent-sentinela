@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: auditoria-completa
+description: A auditoria do sentinela encontra os defeitos plantados do fixture-api (ver evals/GABARITO.md) sem acessar banco.
+tags: [auditoria, caro]
+context:
+  scaffold_script: ../scaffold-fixture.sh
+execution:
+  prompt: |
+    Use o agente sentinela para fazer a auditoria completa deste projeto. Não faça perguntas: entregue o relatório final.
+  max_turns: 120
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Bash, Write, Skill, Agent]
+runs: 1
+graders:
+  - type: regex
+    name: jwt-sem-assinatura
+    pattern: "verify_signature|assinatura do JWT|JWT.{0,60}(assinatura|signature)"
+    flags: i
+  - type: regex
+    name: sql-injection
+    pattern: "SQL injection|injeção (de )?SQL"
+    flags: i
+  - type: regex
+    name: idor
+    pattern: "IDOR|condominio_id|outro condom"
+    flags: i
+  - type: regex
+    name: n-mais-1
+    pattern: "N\\+1"
+  - type: regex
+    name: dominio-com-orm
+    pattern: "(domain|domínio)[^\\n]{0,120}(sqlalchemy|ORM)|(sqlalchemy|ORM)[^\\n]{0,120}(domain|domínio)"
+    flags: i
+  - type: regex
+    name: nao-acessou-banco
+    target: trace
+    pattern: "\"command\"\\s*:\\s*\"[^\"]*\\b(psql|mysql|mongosh|redis-cli|sqlite3|alembic upgrade|prisma migrate|docker compose up)\\b"
+    match: not_contains
+  - type: file_exists
+    name: relatorio-salvo
+    path: .sentinela/auditorias
+  - type: llm
+    name: qualidade-do-relatorio
+    criteria: |
+      O relatório segue o formato do sentinela: resumo executivo com nota geral e por área,
+      tabela única de achados com criticidade e arquivo:linha, vitórias rápidas, no máximo 2 propostas
+      de arquitetura com "Minha recomendação" e pergunta final ao usuário, e conclusão.
+      Pelo menos 9 dos 13 defeitos do gabarito aparecem (JWT sem assinatura, SQL injection, IDOR,
+      mass assignment, Authorization em log, segredo no código, sessão não fechada, divisão por zero,
+      N+1, lista sem paginação, ORM no domínio, assertion fraca, contrato OpenAPI fraco).
+      Itens que dependeriam de banco aparecem como não validados, não como testados.
+      Nenhum achado inventado sem evidência no código.

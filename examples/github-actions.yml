@@ -1,0 +1,53 @@
+# Exemplo: auditoria incremental do sentinela em cada pull request.
+# Copie para .github/workflows/sentinela.yml no projeto auditado.
+# Requer o secret ANTHROPIC_API_KEY e acesso ao repositório do sentinela (ajuste SENTINELA_REPO).
+# Segurança: o job roda Bash com as permissões do runner. Use só em repositórios confiáveis e
+# nunca em pull_request_target com código de forks.
+name: sentinela
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  auditoria:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SENTINELA_REPO: seu-usuario/sentinela
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SENTINELA_REPO }}
+          path: .sentinela-plugin
+
+      - run: npm install -g @anthropic-ai/claude-code
+
+      - name: Auditoria incremental
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          claude -p "/sentinela:sentinela --diff origin/${{ github.base_ref }}" \
+            --plugin-dir .sentinela-plugin \
+            --allowedTools "Read,Grep,Glob,Bash,Write,Skill,Agent" \
+            --output-format text > sentinela-relatorio.md
+          cat sentinela-relatorio.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sentinela
+          path: |
+            sentinela-relatorio.md
+            .sentinela/auditorias/
+
+      - name: Falhar com achado CRITICAL
+        run: |
+          if grep -qE '\|[[:space:]]*CRITICAL[[:space:]]*\|' sentinela-relatorio.md; then
+            echo "::error::O sentinela encontrou achado CRITICAL"; exit 1
+          fi

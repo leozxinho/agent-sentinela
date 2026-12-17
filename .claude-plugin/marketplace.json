@@ -1,0 +1,15 @@
+{
+  "name": "sentinela-local",
+  "description": "Marketplace local do sentinela.",
+  "owner": {
+    "name": "sentinela"
+  },
+  "plugins": [
+    {
+      "name": "sentinela",
+      "source": "./",
+      "description": "Auditoria de qualidade, pipeline de features com gates e bloqueio de banco.",
+      "version": "2.0.0"
+    }
+  ]
+}

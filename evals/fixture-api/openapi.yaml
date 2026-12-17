@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info: {title: fixture, version: "1"}
+paths:
+  /cameras:
+    get:
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: {type: array, items: {type: object}}
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "201": {description: criado}
+        "422":
+          description: erro
+          content:
+            application/json:
+              schema: {type: object}

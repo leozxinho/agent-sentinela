@@ -1,0 +1,17 @@
+{
+  "description": "Bloqueia comandos que acessam banco de dados enquanto o sentinela está ativo.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/block-db.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

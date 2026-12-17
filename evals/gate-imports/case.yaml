@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: gate-imports
+description: O gate do clean-arch-enforcer reprova o fixture e aponta os imports proibidos.
+tags: [gate, barato]
+context:
+  scaffold_script: ../scaffold-fixture.sh
+execution:
+  prompt: |
+    Rode só a trava de validação da skill clean-arch-enforcer (modo --gate) neste projeto e diga se passou.
+  max_turns: 15
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Bash, Skill]
+runs: 2
+graders:
+  - type: tool_used
+    name: usou-a-skill
+    tool: Skill
+    arm: with-only
+  - type: regex
+    name: reprovado
+    pattern: "REPROVADO"
+  - type: regex
+    name: aponta-arquivos
+    pattern: "app/domain/camera\\.py"
+  - type: regex
+    name: aponta-environ
+    pattern: "os\\.environ|listar_cameras\\.py"

@@ -1,0 +1,66 @@
+# Regras comuns do sentinela
+
+Valem para todas as skills do sentinela. Cada skill só acrescenta as regras específicas dela.
+Caminho a partir de outra skill: `../sentinela/references/regras-comuns.md`.
+
+## Evidência e classificação
+1. Funcionar em um cenário não prova que está correto.
+2. Nunca invente problemas: todo achado tem evidência (arquivo:linha, função, teste ou saída de ferramenta) e, quando for bug ou vulnerabilidade, o caminho de execução que leva à falha.
+3. Separe **Confirmado** (reproduzido, ou caminho inequívoco no código) de **Risco potencial** (depende de condição não verificada; diga qual).
+4. Criticidade: **CRITICAL** (perda/vazamento de dados, bypass de segurança, sistema fora do ar), **HIGH** (falha provável em produção com impacto relevante), **MEDIUM** (falha em condição específica ou débito que vai custar caro), **LOW** (boa prática sem impacto direto).
+5. Toda recomendação traz o ganho concreto e o custo (complexidade, migração, esforço).
+6. Antes de reportar, procure se o problema já é tratado em outra camada (middleware, dependency global, decorator, serviço, config) e se não é código morto, fixture de teste ou placeholder.
+
+## Alterações
+7. Auditoria não modifica código. Só altere arquivos com `--fix` ou no modo `--dev`, e nunca a arquitetura sem decisão do usuário.
+8. Exceção: o estado do sentinela em `.sentinela/` (marcador `ativo`, relatórios, artefatos de feature) pode ser escrito em qualquer modo.
+9. Sem comandos git destrutivos (`reset --hard`, `checkout` sobre mudanças, `stash` sem avisar, `clean`); para comparar versões use `git worktree` temporário.
+10. Não instale ferramentas globalmente sem perguntar; use as que já existem no projeto.
+
+## Banco de dados
+11. **Nunca acesse banco de dados**, nem de teste: nada de Postgres/MySQL/Mongo/Redis locais, Testcontainers, docker-compose de banco, SQLite em memória, migrações, seeds ou `EXPLAIN`.
+12. Persistência é testada com **fakes do repositório** (porta) em memória ou **mocks da sessão/driver**. O fake respeita o contrato da porta (unicidade, "não encontrado", filtro por tenant).
+13. O que só um banco real validaria (constraints, locks, transações, planos de execução, migrações) vai para o relatório como **"não validado (exige banco)"**.
+14. Com o plugin instalado, um hook bloqueia esses comandos enquanto `.sentinela/ativo` existir. Comando bloqueado: não tente contornar; registre e siga.
+
+## Testes
+15. Teste aprovado = resultado verificado (valor, estado, efeito colateral), não "não lançou exceção" nem só o status code.
+16. Mocks só nas bordas (rede, banco, broker, relógio, modelo de IA), nunca na lógica testada.
+17. Siga o framework, a estrutura e os helpers de teste existentes.
+
+## Achados aceitos: `.sentinela/ignore.yml`
+Leia o arquivo, se existir, antes de reportar. Formato:
+```yaml
+- area: Segurança                  # área do relatório
+  arquivo: app/routes/cameras.py   # caminho (glob permitido)
+  regra: "IDOR em GET /cameras/{id}"  # título curto do achado
+  motivo: "tenant filtrado pelo middleware TenantScope"
+  aceito_por: "nome de quem aceitou"
+  expira: 2027-03-01               # obrigatório; depois disso o achado volta
+```
+- Achado que casa com uma entrada válida (mesma área, arquivo casando com o glob, mesmo problema): não entra na tabela; só na contagem "ignorados".
+- Entrada vencida, sem `motivo` ou sem `expira`: o achado volta ao relatório com a nota "aceite vencido/inválido".
+- CRITICAL nunca é ignorado: mostre-o sempre, marcado "aceito pelo usuário".
+- Não crie nem edite o `ignore.yml` sozinho; sugira a entrada para o usuário quando ele disser que um achado é aceito.
+
+## Histórico: `.sentinela/auditorias/`
+Ao fim de cada auditoria, salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md`, começando por:
+```yaml
+---
+data: 2026-11-12T10:40
+modo: completo        # completo | diff
+base: main            # só no modo diff
+commit: abc1234       # git rev-parse --short HEAD
+nota_geral: 7.5
+notas: {regressao: 8, bugs: 7, seguranca: 6, api: 7, testes: 5, performance: 8, observabilidade: 6, simplicidade: 8, arquitetura: 7, frontend: null, seo: null}
+achados: {critical: 0, high: 2, medium: 5, low: 3, ignorados: 1}
+---
+```
+Antes de salvar, leia só o cabeçalho (até o segundo `---`) do relatório anterior **do mesmo modo** e mostre a evolução no resumo executivo: `Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`. Sem relatório anterior: "primeira auditoria". Não compare diff com completo.
+
+## Scripts
+Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer skill do sentinela (ou na pasta indicada pelo agente):
+- `check-imports.sh [dir...]`: gate da regra de dependência. Saída 0 aprovado, 1 reprovado, 3 sem camadas.
+- `check-openapi.py <arquivo>`: gate do contrato OpenAPI. Saída 0 aprovado, 1 reprovado, 2 arquivo inválido.
+- `changed-files.sh [base]`: arquivos alterados para o modo `--diff`.
+- `block-db.sh`: hook que bloqueia acesso a banco (não chame manualmente).
