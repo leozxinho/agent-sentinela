@@ -16,15 +16,17 @@ O pedido traz `Papéis: <ids>` (escolhidos no `/sentinela`; sem a linha, pergunt
 ## Perfis
 Escolha o perfil pelo pedido (`--perfil=`); sem flag, proponha um na Etapa 1 e confirme com o usuário junto com o escopo. `--skip-grill` equivale a `--perfil=express`.
 
-| Perfil | Etapas | Use para | Diferenças |
-|---|---|---|---|
-| `feature` (padrão) | 1 2 3 4 5 6 | feature nova ou alteração de comportamento | fluxo completo; 3 é condicional |
-| `express` | 1 4 5 6 | feature trivial: 1 ou 2 arquivos, sem contrato público, sem dados novos | spec curto escrito na Etapa 1 |
-| `bugfix` | 1 4 5 6 | defeito conhecido | Etapa 1 reproduz o bug e escreve o spec com o comportamento esperado; Etapa 4 só escreve o teste que reproduz o bug (sem modelagem) |
-| `refactor` | 1 4 5 6 | mudar estrutura sem mudar comportamento | Etapa 4 escreve testes de caracterização que **passam** antes da mudança (o gate B inverte: verdes, não vermelhos); nada de comportamento novo |
-| `security-patch` | 1 4 5 6 | responder a uma vulnerabilidade ou CVE | Etapa 1: entender o código afetado, a ameaça (STRIDE só do fluxo afetado, skill `modelagem-ameacas`) e o que o patch precisa garantir; Etapa 4: teste que reproduz a exploração (vermelho) + revisão independente; Etapa 6: `security-auditor` no fluxo inteiro, não só no diff |
-| `migracao` | 1 2 4 5 6 | mudança de schema, dados, contrato, protocolo, configuração ou dependência que precisa conviver com a versão antiga | Etapa 1 mapeia leitores, escritores, forma dos dados e janela de compatibilidade; Etapa 2 é o **plano de migração** (`migracao.md`: ida e volta, expandir → migrar → verificar → contrair) com revisão independente; Etapa 4: testes dos caminhos antigo e novo com fakes; contração destrutiva só com pedido explícito, em outra execução; nunca roda migração contra banco |
-| `infra` | 1 2 4 5 6 | mudança de infraestrutura (IaC, CI/CD, deploy, observabilidade) | Etapa 2 é o **desenho de infraestrutura** (skills `requisitos-nfr` e `revisao-well-architected`; rollback e RTO/RPO) com revisão independente; Etapa 4: testes de política e validação estática (`terraform validate`, `checkov`, `check-workflows.py`, nada aplicado); Etapa 6: `devops-auditor` |
+| Perfil | Etapas | Use para |
+|---|---|---|
+| `feature` (padrão) | 1 2 3 4 5 6 | feature nova ou alteração de comportamento |
+| `express` | 1 4 5 6 | feature trivial: 1 ou 2 arquivos, sem contrato público, sem dados novos |
+| `bugfix` | 1 4 5 6 | defeito conhecido |
+| `refactor` | 1 4 5 6 | mudar estrutura sem mudar comportamento |
+| `security-patch` | 1 4 5 6 | responder a uma vulnerabilidade ou CVE |
+| `migracao` | 1 2 4 5 6 | mudança de schema, dados, contrato, protocolo, configuração ou dependência que precisa conviver com a versão antiga |
+| `infra` | 1 2 4 5 6 | mudança de infraestrutura (IaC, CI/CD, deploy, observabilidade) |
+
+Depois de escolher o perfil, leia `../sentinela/references/perfis-dev.md`, seção do perfil: o que muda em cada etapa.
 
 Etapas com **revisão independente** (skill `revisor-independente`): feature 3 e 4; infra e migracao 2 e 4; security-patch 4.
 
@@ -69,7 +71,7 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
 - **Skills:** design-api; depois `modelagem-ameacas` (quando a feature tem autenticação, dados sensíveis, uploads, pagamentos, integrações externas ou vários tenants); depois `revisor-independente` no contrato e no modelo de ameaças.
 - **Entrada:** `spec.md`.
 - **Artefatos:** `openapi.yaml` (cada operação com `x-requisitos`) e, quando aplicável, `ameacas.md`. Mitigações de risco alto viram `R`/`CA` no `spec.md`.
-- **Gate:** `python3 $S/check-openapi.py .sentinela/<slug>/openapi.yaml` APROVADO, `check-trace.py .sentinela/<slug> --spec` com saída 0 (nenhuma rota sem requisito), revisão independente PRONTO (ou pendências mostradas) e contrato aprovado pelo usuário. Avisos do script: mostre ao usuário junto com a tabela de rotas.
+- **Gate:** `python3 $S/check-openapi.py .sentinela/<slug>/openapi.yaml` APROVADO, `python3 $S/check-ameacas.py .sentinela/<slug>` com saída 0 quando há `ameacas.md`, `check-trace.py .sentinela/<slug> --spec` com saída 0 (nenhuma rota sem requisito), revisão independente PRONTO (ou pendências mostradas) e contrato aprovado pelo usuário. Avisos do script: mostre ao usuário junto com a tabela de rotas.
 - Se a feature **altera rotas existentes**, diga ao usuário se haverá quebra de contrato para os clientes (campo removido, parâmetro novo obrigatório, tipo alterado). Quebra só com decisão explícita dele, registrada no `spec.md` em "Decisões" como `Quebra de contrato aceita: <MÉTODO> <rota> - <motivo>` (e, em geral, com nova versão da rota).
 
 ## Etapa 4: Modelagem (domínio, DTOs, portas) e testes vermelhos

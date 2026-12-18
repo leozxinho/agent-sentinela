@@ -79,7 +79,7 @@ O número identifica a etapa; a **ordem de execução** é: **0 → 9 → 8 → 
 | 6 | Performance | performance-auditor (+ `cv-pipeline-architect --review` se houver visão computacional) | há banco, I/O intenso, concorrência, inferência ou alto volume |
 | 7 | Observabilidade e resiliência | observability-auditor | serviço, API, worker ou daemon (não para biblioteca ou script) |
 | 8 | Complexidade desnecessária | anti-overengineering | sempre, exceto scripts de 1 ou 2 arquivos |
-| 9 | Arquitetura | architecture-auditor + clean-arch (só diagnóstico e diagramas) + `check-imports.sh` se houver camadas; com a área Arquiteto, também `revisao-well-architected` (serviço implantável), `modelagem-ameacas` (se não há modelo de ameaças e o sistema tem dados sensíveis ou vários tenants) e `requisitos-nfr` (se não há metas medíveis) | sempre, exceto scripts de 1 ou 2 arquivos |
+| 9 | Arquitetura | architecture-auditor + clean-arch (só diagnóstico e diagramas) + `check-imports.sh` se houver camadas + `codekb.py regras` se houver `.sentinela/arquitetura.yml` + `adr.py verificar` se houver ADRs; com a área Arquiteto, também `revisao-well-architected` (serviço implantável), `modelagem-ameacas` (se não há modelo de ameaças e o sistema tem dados sensíveis ou vários tenants) e `requisitos-nfr` (se não há metas medíveis) | sempre, exceto scripts de 1 ou 2 arquivos |
 | 10 | Frontend | frontend-auditor | há código de interface no navegador |
 | 11 | SEO | seo | o projeto gera páginas públicas indexáveis |
 | 12 | UX e usabilidade | ux-auditor | há telas ou componentes de interface |
@@ -97,58 +97,10 @@ Motivo da ordem: arquitetura e engenharia primeiro. Estrutura e simplicidade (9 
 - Rode a suíte de testes uma vez como linha de base (testes que dependem de banco: não rode; registre).
 
 ## Auditoria incremental (`--diff [base]`)
-Para uso no dia a dia e em CI. Mesmo formato de relatório, marcado **"auditoria incremental"**.
-1. Escopo: `bash $S/changed-files.sh [base]`. Sem arquivos alterados: diga isso e encerre.
-2. Acrescente os dependentes diretos: arquivos que importam ou chamam os módulos alterados (rg pelo nome do módulo/função exportada). Não expanda além de um nível.
-3. Etapas (mesma ordem de execução; comece por perguntar se a mudança respeita a arquitetura: camadas, fronteiras, contrato, modelo de dados): 1 sempre; 2, 3 e 5 sobre o escopo; 4 se mudou rota, contrato ou auth (se o contrato OpenAPI versionado mudou, rode `python3 $S/check-openapi-diff.py <contrato> [base]`: cada QUEBRA vira achado HIGH na área API, com os consumidores afetados se houver `api-consumers.yaml`; schema só gerado pelo código e não versionado: registre "quebra de contrato não verificada"); 6 se mudou query, loop sobre I/O ou inferência; 7 se mudou cliente externo, worker ou config de serviço; 8 só nos arquivos novos; 9 só se mudou import entre camadas ou criou módulo (rode `check-imports.sh`); 10 e 11 só se mudaram arquivos de interface ou páginas; 12 só se mudaram telas ou componentes; 13 só se mudaram Dockerfile, compose, workflows de CI, IaC ou manifests. Sempre dentro das etapas dos papéis escolhidos.
-4. Testes: os afetados pelo escopo; a suíte completa só se o projeto for pequeno ou se a mudança tocar código compartilhado.
-5. Notas: só das áreas executadas; não dê nota geral comparável à da auditoria completa e compare só com o último relatório `modo: diff`.
+Com `--diff`, leia `$S/../references/auditoria-diff.md` antes da Etapa 0 e siga-o (escopo, etapas e regras do modo incremental).
 
 ## Relatório final (sempre neste formato)
-
-### 1. Resumo executivo
-- Projeto, stack, modo (completo ou incremental com a base), **áreas escolhidas** e etapas executadas, puladas (com motivo) e fora das áreas escolhidas.
-- **Visão estrutural** (3 a 5 linhas, sempre): camadas e acoplamento, contratos, dados e consistência, escala e pontos únicos de falha.
-- **Nota geral (0 a 10)** e nota por área executada, cada uma com uma frase de justificativa. Na média da nota geral, Arquitetura, Simplicidade, Testes e Observabilidade pesam o dobro.
-  Regressão · Bugs · Segurança · API · Testes · Performance · Observabilidade · Simplicidade · Arquitetura · Frontend · SEO · UX · DevOps (só as executadas).
-- Critério: 9 a 10 pronto para produção; 7 a 8 bom com ajustes; 5 a 6 riscos relevantes; abaixo de 5 não recomendado para produção. Qualquer CRITICAL aberto limita a nota geral a 6.
-- **Evolução**: comparação com o relatório anterior do mesmo modo (ver regras-comuns, seção Histórico).
-- Achados ignorados por `.sentinela/ignore.yml`: quantidade e entradas vencidas.
-
-### 2. Achados
-**2a. Arquitetura e engenharia** (primeiro), ordenados por criticidade e depois por impacto:
-`# | Criticidade | Nível | Área | Problema (causa) | Evidência (arquivos, ocorrências) | Impacto | Direção da correção | Como provar`
-
-**2b. Código**, ordenados por criticidade e depois por impacto × esforço:
-`# | Criticidade | Área | Confirmado/Risco | Arquivo:linha / função | Problema | Impacto | Correção sugerida | Teste recomendado`
-
-CRITICAL de código explorável aparece também numa linha "Corrigir já" acima das tabelas.
-
-### 3. Vitórias rápidas
-Até 5 correções de menor esforço e maior ganho.
-
-### 4. Melhorias de arquitetura para decisão do usuário
-Antes de apresentar, passe as propostas pela skill `revisor-independente` (checklist "Proposta de arquitetura"); NÃO PRONTO, ajuste; pendências após 3 rodadas, mostre-as junto. Se o usuário escolher uma, ofereça registrá-la como ADR (skill `registrar-decisao`), contradizendo ADR aceito só com `--substitui`.
-Só quando `propostas_arquitetura` for verdadeiro (papel Arquiteto escolhido); senão, omita a seção e diga numa linha que as propostas vêm com a área Arquiteto. Apresente **no máximo 2 propostas**, as de maior impacto (no modo incremental, só se a mudança introduziu o problema). Para cada uma:
-- **Problema atual**, com evidência (arquivos, imports, fluxo).
-- **Proposta**: exemplo concreto curto (antes → depois, estrutura de pastas ou trecho de código).
-- **Benefício** esperado e **custo/risco** da migração.
-- **Esforço**: baixo, médio ou alto, e se dá para fazer de forma incremental.
-
-Feche com **"Minha recomendação"**: qual das duas fazer primeiro (ou nenhuma, se a arquitetura atual for adequada), em 2 ou 3 frases e com o motivo.
-Termine perguntando ao usuário qual proposta ele quer seguir. **Não implemente nenhuma delas sem a resposta.**
-
-### 5. Conclusão
-- O que foi validado (testes executados, scripts e ferramentas rodados).
-- O que não foi possível validar e por quê (inclua tudo que "exige banco").
-- Riscos restantes.
-- Eficiência: etapas executadas e puladas, número aproximado de arquivos lidos e execuções da suíte. Não invente métricas de tokens; se a plataforma não informar, diga que não há medição.
-- Próximos passos: `/security-review` antes do commit e `/code-review` após correções.
-
-### Salvar e encerrar
-Salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md` com o cabeçalho YAML de regras-comuns e informe o caminho. Registre na trilha: `python3 $S/estado.py evento auditoria "<modo> nota=<nota> arquivo=<caminho>"`. Depois, `rm -f .sentinela/ativo`.
-
-Se o usuário apontar um falso positivo ou um padrão do projeto que a auditoria não conhecia, proponha o registro na memória, dizendo o nível (projeto, time ou organização; regras-comuns, seção Memória).
+Ao terminar as etapas, leia `$S/../references/relatorio.md` e escreva o relatório exatamente naquele formato: 1. Resumo executivo (com a visão estrutural), 2a. Arquitetura e engenharia, 2b. Código, 3. Vitórias rápidas, 4. Melhorias de arquitetura para decisão do usuário (revisadas pelo `revisor-independente`; escolhida, ofereça ADR), 5. Conclusão, e as instruções de salvar e encerrar.
 
 ## Aplicar correções (somente se o pedido contiver `--fix`)
 - Exija git limpo (fora de `.sentinela/`); se não estiver, avise e pare.

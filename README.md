@@ -72,7 +72,7 @@ Os scripts rodam sozinhos, sem modelo e sem rede, para uma barreira barata em to
   # .pre-commit-config.yaml
   repos:
     - repo: https://github.com/leozxinho/agent-sentinela
-      rev: v2.7.0
+      rev: v2.8.0
       hooks:
         - id: sentinela-segredos
         - id: sentinela-varrer
@@ -201,6 +201,7 @@ Mentorias sob demanda, roteadas pelo steering:
 | `verificacoes/` | Catálogo e padrões próprios do projeto, somados aos do sentinela | sim |
 | `aprendizados.md` | Memória do projeto: regras aprendidas com correções do usuário, lidas no início de cada execução | sim |
 | `time.md` | Memória do time (vale sobre a da organização em `~/.sentinela/org.md`; abaixo da do projeto) | sim |
+| `arquitetura.yml` | Regras de dependência entre módulos (o que pode e o que não pode depender de quê, com o motivo ou o ADR), conferidas por `codekb.py regras` na CI e no pre-commit | sim |
 | `codekb/` | Base de conhecimento do repositório: `inventario.md` e `meta.json` (script) e `arquitetura.md` (modelo); mostra a deriva arquitetural entre execuções | opcional (útil em PR) |
 | `ignore.yml` | Achados aceitos, com motivo e data de expiração; com `id` do catálogo, vale também para `varrer.py` e a CI (CRITICAL nunca é aceito) | sim (revise no PR) |
 | `auditorias/*.md` | Histórico de relatórios com notas no cabeçalho | opcional |
@@ -217,8 +218,10 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `check-openapi.py <arquivo>` | Gate do contrato: segurança, `problem+json`, paginação, 2xx. 0 aprovado, 1 reprovado, 2 inválido |
 | `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, revisar, descongelar, pedir-aprovacao, aprovar, pular, voltar, avancar, status), `relatorio` (resumo da trilha) e `statusline`. 0 ok, 1 recusado, 2 uso inválido |
 | `memoria.py ler\|adicionar\|onde` | Memória em três níveis: organização (`~/.sentinela/org.md`), time (`.sentinela/time.md`) e projeto (`.sentinela/aprendizados.md`) |
-| `codekb.py gerar\|status\|grafo` | Base de conhecimento do repositório e **deriva arquitetural**: dependências novas entre módulos desde a última base. `status`: 0 atual, 1 desatualizada, 2 ausente |
-| `adr.py pasta\|lista\|novo\|status` | ADRs: detecta a pasta e o estilo de nome, numera sem reutilizar, aplica o modelo, mantém o `index.md` e marca substituídos |
+| `codekb.py gerar\|status\|grafo\|regras` | Base de conhecimento do repositório e **deriva arquitetural**: dependências novas entre módulos desde a última base. `status`: 0 atual, 1 desatualizada, 2 ausente. `regras`: reprova dependência entre módulos proibida em `.sentinela/arquitetura.yml` (gate de CI e pre-commit) |
+| `check-ameacas.py .sentinela/<feature>` | Gate do modelo de ameaças: diagrama com fronteira de confiança, STRIDE válido, toda ameaça de risco alto com mitigação ligada a um R/CA do spec ou aceite registrado |
+| `check-migracao.py .sentinela/<feature>` | Gate do plano de migração: seções obrigatórias, expandir → migrar → verificar → contrair, caminho de volta, contração separada e com pedido explícito |
+| `adr.py pasta\|lista\|novo\|status\|verificar` | ADRs: detecta a pasta e o estilo de nome, numera sem reutilizar, aplica o modelo, mantém o `index.md` e marca substituídos. `verificar`: todo ADR aceito precisa de uma regra em `arquitetura.yml` que o cite ou de um teste/script existente em "Como verificar" |
 | `ponte-aidlc.py detectar\|requisitos\|cobertura` | Lê o AI-DLC do projeto (`aidlc/`): requisitos aprovados (FR, NFR, US, AC), GAP/ORPHAN do `traceability.json` e ids sem teste. Só leitura |
 | `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
 | `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
@@ -267,6 +270,8 @@ A CI (`.github/workflows/ci.yml`) roda lint, `shellcheck`, sintaxe dos scripts e
 ## Projeto de exemplo
 
 `evals/fixture-api/` é um projeto com 13 defeitos plantados (`evals/GABARITO.md`), usado pelos testes (`pytest`) e útil para experimentar o sentinela à mão. Tudo aqui roda sem custo: nada no repositório chama API paga.
+
+`python3 evals/validar.py` roda os scripts sobre uma cópia do projeto e confere contra o gabarito: hoje 9 itens são achados por script (incluindo o bloqueio de banco) e 5 só a auditoria com o agente encontra. Rode depois de mexer em scripts ou padrões.
 
 ## CI
 

@@ -34,6 +34,9 @@ Base: <commit> <data>
 ```
 Toda afirmação com evidência (`arquivo`, `arquivo:linha`) ou marcada `[suposição]`.
 
+## Regras de arquitetura
+Se existir `.sentinela/arquitetura.yml`, rode `python3 $S/codekb.py regras`: cada VIOLAÇÃO é achado de arquitetura (HIGH; cite a regra e o ADR). Sem o arquivo e com camadas claras, proponha as regras ao usuário (o que pode depender de quê), escritas a partir do grafo atual e dos ADRs; gravar o arquivo só com o "sim" dele.
+
 ## Regras
 - A base é contexto, não verdade: se o código contradiz a base, o código vence e a base é corrigida.
 - Não registre segredos, dados pessoais nem conteúdo de `.env`.

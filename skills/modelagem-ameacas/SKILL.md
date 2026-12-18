@@ -41,7 +41,7 @@ Script local de um usuário, sem rede e sem dados de terceiros: registre "modelo
 ```
 
 ## Gate (no --dev)
-Toda ameaça de risco alto tem mitigação ligada a um `R`/`CA` existente ou aceite registrado; o diagrama mostra as fronteiras; o artefato passa pela skill `revisor-independente` junto com o contrato.
+`python3 $S/check-ameacas.py .sentinela/<slug>` com saída 0 (toda ameaça de risco alto tem mitigação ligada a um `R`/`CA` existente ou aceite registrado; o diagrama mostra as fronteiras; STRIDE e risco válidos); o artefato passa pela skill `revisor-independente` junto com o contrato.
 
 ## Regras
 - Ameaça sem cenário concreto não entra. Nada de lista genérica copiada.

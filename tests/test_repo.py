@@ -42,3 +42,16 @@ def test_skills_com_frontmatter_valido():
         assert re.search(rf"^name: {re.escape(pasta.name)}$", cabecalho, re.M), pasta.name
         assert re.search(r"^description: .{20,}", cabecalho, re.M), pasta.name
 
+
+
+def test_versao_consistente_em_todo_o_repositorio():
+    """plugin.json, marketplace.json, topo do CHANGELOG e as tags citadas nos exemplos andam juntos."""
+    plugin = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())["version"]
+    market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text())
+    versoes_market = {p["version"] for p in market["plugins"] if p.get("name") == "sentinela"}
+    assert versoes_market == {plugin}, f"marketplace.json {versoes_market} != plugin.json {plugin}"
+    topo = re.search(r"^## (\d+\.\d+\.\d+)", (REPO / "CHANGELOG.md").read_text(), re.M).group(1)
+    assert topo == plugin, f"CHANGELOG começa em {topo}, plugin.json está em {plugin}"
+    for arq in ("README.md", "examples/ci-sem-ia.yml", ".pre-commit-hooks.yaml"):
+        tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", (REPO / arq).read_text()))
+        assert tags <= {plugin}, f"{arq} cita v{', v'.join(sorted(tags - {plugin}))}; versão atual é {plugin}"

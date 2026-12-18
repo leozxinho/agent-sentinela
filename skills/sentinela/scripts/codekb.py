@@ -7,12 +7,23 @@ Uso (na raiz do projeto):
   codekb.py status     atual | desatualizada (arquivos mudados desde o commit da base) | ausente, e a
                        DERIVA ARQUITETURAL: dependências entre módulos que surgiram ou sumiram desde a base
   codekb.py grafo      só o grafo atual de dependências entre módulos (mermaid)
+  codekb.py regras     confere o grafo atual contra .sentinela/arquitetura.yml (dependências permitidas e
+                       proibidas entre módulos, com o motivo ou o ADR); serve de gate em CI e pre-commit
 
 Módulo = pasta de primeiro nível dentro da raiz de código (src/, app/, lib/, packages/*, services/* ou a raiz).
 Imports lidos: Python (absolutos e relativos), JS/TS (relativos, '@/' e '~/'), Go e Java (pelo caminho do pacote).
-Saída: status -> 0 atual | 1 desatualizada ou com deriva | 2 ausente; demais -> 0 ok | 2 erro.
+Formato de .sentinela/arquitetura.yml (módulo como no inventário; '*' vale como curinga):
+  regras:
+    - modulo: app/domain
+      pode_depender_de: []              # lista fechada: qualquer outra dependência reprova
+      motivo: domínio não conhece framework nem infraestrutura (ADR-0002)
+    - modulo: app/api
+      nao_pode_depender_de: [app/infra]
+Saída: status -> 0 atual | 1 desatualizada ou com deriva | 2 ausente;
+       regras -> 0 aprovado | 1 violação | 2 sem arquivo ou arquivo inválido; demais -> 0 ok | 2 erro.
 """
 import datetime
+import fnmatch
 import json
 import os
 import re
@@ -105,7 +116,8 @@ def imports(caminho, texto):
     return alvos
 
 
-def grafo(fontes, raizes):
+def grafo(fontes, raizes, evidencias=None):
+    """Módulos e dependências entre eles; em `evidencias` (dict), o primeiro arquivo de cada dependência."""
     modulos = sorted({m for f in fontes if (m := modulo_de(f, raizes))})
     arestas = set()
     for f in fontes:
@@ -123,6 +135,8 @@ def grafo(fontes, raizes):
                 if m != origem and (alvo == m or alvo.startswith(m + "/") or alvo.endswith("/" + m)
                                     or "/" + m + "/" in alvo or alvo.split("/")[0] == nome and m.endswith("/" + nome)):
                     arestas.add((origem, m))
+                    if evidencias is not None:
+                        evidencias.setdefault((origem, m), f)
                     break
     return modulos, sorted(arestas)
 
@@ -250,12 +264,102 @@ def status():
     return 1 if desatualizada else 0
 
 
+ARQ_REGRAS = Path(".sentinela") / "arquitetura.yml"
+
+
+def valor_simples(v):
+    v = v.split(" #", 1)[0].strip()
+    if v.startswith("[") and v.endswith("]"):
+        return [x.strip().strip("'\"") for x in v[1:-1].split(",") if x.strip()]
+    return v.strip("'\"")
+
+
+def ler_regras(texto):
+    """Lê o arquivo de regras com PyYAML ou, sem ele, com um leitor do formato documentado."""
+    try:
+        import yaml
+        dados = yaml.safe_load(texto) or {}
+        return dados.get("regras") or [] if isinstance(dados, dict) else None
+    except ImportError:
+        pass
+    except Exception:  # noqa: BLE001 - YAML inválido
+        return None
+    regras, atual = [], None
+    for linha in texto.splitlines():
+        if not linha.strip() or linha.lstrip().startswith("#") or linha.startswith("regras:"):
+            continue
+        m = re.match(r"^\s*(-\s+)?(\w+):\s*(.*)$", linha)
+        if not m:
+            return None
+        if m.group(1):
+            atual = {}
+            regras.append(atual)
+        if atual is None:
+            return None
+        atual[m.group(2)] = valor_simples(m.group(3))
+    return regras
+
+
+def casa(modulo, padroes):
+    return any(fnmatch.fnmatch(modulo, p) for p in padroes)
+
+
+def regras():
+    try:
+        texto = ARQ_REGRAS.read_text(encoding="utf-8")
+    except OSError:
+        print(f"Sem {ARQ_REGRAS}: nenhuma regra de arquitetura declarada (formato em `codekb.py` sem argumentos).")
+        return 2
+    lista = ler_regras(texto)
+    if lista is None or not isinstance(lista, list):
+        print(f"ERRO: {ARQ_REGRAS} inválido (esperado: regras: [ {{modulo, pode_depender_de | nao_pode_depender_de}} ]).")
+        return 2
+    fontes = [f for f in arquivos() if Path(f).suffix in CODIGO]
+    evid = {}
+    meta_raizes = None
+    try:
+        meta_raizes = json.loads((BASE / "meta.json").read_text(encoding="utf-8")).get("raizes")
+    except (OSError, ValueError):
+        pass
+    modulos, arestas = grafo(fontes, meta_raizes or raiz_de_codigo(fontes), evid)
+    violacoes, avisos = [], []
+    for i, regra in enumerate(lista, 1):
+        if not isinstance(regra, dict) or not regra.get("modulo"):
+            print(f"ERRO: regra {i} sem 'modulo'.")
+            return 2
+        alvo = str(regra["modulo"])
+        permitidas = regra.get("pode_depender_de")
+        proibidas = regra.get("nao_pode_depender_de")
+        if permitidas is None and proibidas is None:
+            print(f"ERRO: regra {i} ({alvo}) sem pode_depender_de nem nao_pode_depender_de.")
+            return 2
+        permitidas = [permitidas] if isinstance(permitidas, str) and permitidas else permitidas
+        proibidas = [proibidas] if isinstance(proibidas, str) and proibidas else proibidas
+        if not any(fnmatch.fnmatch(m, alvo) for m in modulos):
+            avisos.append(f"regra {i}: módulo '{alvo}' não existe (módulos: {', '.join(modulos) or 'nenhum'})")
+        motivo = f" ({regra['motivo']})" if regra.get("motivo") else ""
+        for a, b in arestas:
+            if not fnmatch.fnmatch(a, alvo):
+                continue
+            if (permitidas is not None and not casa(b, permitidas or [])) or (proibidas and casa(b, proibidas)):
+                violacoes.append(f"VIOLAÇÃO: {a} -> {b} em {evid.get((a, b), '?')}; regra {i}{motivo}")
+    for a in avisos:
+        print(f"AVISO: {a}")
+    for v in violacoes:
+        print(v)
+    print(f"Regras: {len(lista)} · dependências conferidas: {len(arestas)} · violações: {len(violacoes)}")
+    print("REPROVADO" if violacoes else "APROVADO")
+    return 1 if violacoes else 0
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) == 2 else ""
     if cmd == "gerar":
         return gerar()
     if cmd == "status":
         return status()
+    if cmd == "regras":
+        return regras()
     if cmd == "grafo":
         fontes = [f for f in arquivos() if Path(f).suffix in CODIGO]
         print(mermaid(*grafo(fontes, raiz_de_codigo(fontes))))

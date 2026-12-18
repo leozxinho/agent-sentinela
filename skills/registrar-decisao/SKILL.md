@@ -24,7 +24,9 @@ Um ADR explica **por que** a arquitetura é como é, para quem chegar depois. Sc
    - **Consequências**: positivas, negativas (o que fica mais difícil ou caro, riscos novos) e neutras (decisões seguintes).
    - **Alternativas**: as consideradas (no relatório, a outra proposta) com prós e o motivo da recusa.
    - **Como verificar**: teste, regra de imports (`check-imports.sh`), verificação do catálogo (`arq-0xx`) ou padrão do `varrer.py` que mostra se a decisão está sendo seguida.
+   Decisão sobre dependências entre módulos: proponha também a regra em `.sentinela/arquitetura.yml` com `motivo: ADR-<N>` (conferida por `codekb.py regras` na CI), com o consentimento do usuário.
 5. Mudar status depois: `python3 $S/adr.py status <N> aceito|obsoleto`.
+6. `python3 $S/adr.py verificar`: todo ADR aceito precisa de uma forma de verificar (regra que o cite, ou teste/script existente).
 
 ## Regras
 - Números nunca são reutilizados; ADR substituído fica no histórico, marcado.

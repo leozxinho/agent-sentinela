@@ -129,7 +129,9 @@
         "check-openapi-diff.py",
         "codekb.py",
         "adr.py",
-        "ponte-aidlc.py"
+        "ponte-aidlc.py",
+        "check-ameacas.py",
+        "check-migracao.py"
       ],
       "dev_validacao": [
         "clean-arch-enforcer"
@@ -159,7 +161,9 @@
         "check-openapi.py",
         "check-openapi-diff.py",
         "check-imports.sh",
-        "check-secrets.py"
+        "check-secrets.py",
+        "check-ameacas.py",
+        "check-migracao.py"
       ],
       "dev_validacao": [
         "security-auditor",

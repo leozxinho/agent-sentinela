@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.8.0
+
+- **Regras de arquitetura verificadas**: `.sentinela/arquitetura.yml` declara o que pode e o que não pode depender de quê entre módulos (com o motivo ou o ADR); `codekb.py regras` reprova a violação com o arquivo de evidência. Novo hook de pre-commit `sentinela-arquitetura` e passo na CI sem IA.
+- **ADRs verificados**: `adr.py verificar` reprova ADR aceito sem forma de verificar (regra em `arquitetura.yml` que o cite, ou teste/script existente em "Como verificar").
+- **Gates por script** para os artefatos de desenho: `check-ameacas.py` (diagrama com fronteira, STRIDE válido, risco alto com mitigação ligada a R/CA do spec ou aceite) e `check-migracao.py` (seções, expandir → migrar → verificar → contrair, volta, contração separada).
+- **Validação sem custo**: `evals/validar.py` roda os scripts sobre o projeto de exemplo e confere contra o gabarito (9 itens por script, 5 exigem o modelo). Três padrões novos no `varrer.py`: JWT sem verificar assinatura (`back-004`), mass assignment (`back-010`) e headers/segredos em log (`eng-020`).
+- **Teste de consistência de versão**: `plugin.json`, `marketplace.json`, topo do CHANGELOG e tags citadas nos exemplos.
+- **Instruções mais curtas**: relatório final, auditoria `--diff` e detalhes dos perfis foram para `references/` e só são lidos quando usados (agente de ~2.750 para ~2.000 palavras).
+
 ## 2.7.0
 
 Ideias do Caveman (JuliusBrussee/caveman, Apache-2.0), reescritas em português; créditos em `NOTICE`.

@@ -1,11 +1,12 @@
 # Hooks do sentinela para o pre-commit (https://pre-commit.com). Rodam sem IA e sem rede.
 # No projeto, em .pre-commit-config.yaml:
 #   - repo: https://github.com/leozxinho/agent-sentinela
-#     rev: v2.7.0
+#     rev: v2.8.0
 #     hooks:
 #       - id: sentinela-segredos
 #       - id: sentinela-varrer
 #       - id: sentinela-workflows
+#       - id: sentinela-arquitetura
 - id: sentinela-segredos
   name: "sentinela: segredos versionados"
   entry: skills/sentinela/scripts/check-secrets.py
@@ -28,3 +29,9 @@
   language: script
   files: ^\.sentinela/ignore\.yml$
   pass_filenames: false
+- id: sentinela-arquitetura
+  name: "sentinela: regras de dependência entre módulos (.sentinela/arquitetura.yml)"
+  entry: skills/sentinela/scripts/codekb.py regras
+  language: script
+  pass_filenames: false
+  always_run: true

@@ -28,7 +28,17 @@ Cada disciplina diz **até onde ir e quando parar**. O dev-pipeline indica qual 
 
 ## Migração (perfil `migracao`)
 - **Mapeie antes de editar** (etapa 1): quem lê e quem escreve o que muda, a forma atual dos dados, a janela de compatibilidade (quanto tempo versões antiga e nova convivem) e o dono de cada parte.
-- **Plano** (etapa 2, `migracao.md`): caminho de ida e de **volta** (rollback); sequência **expandir → migrar → verificar → contrair**; o que acontece com dado escrito durante a transição; como saber se falhou no meio.
+- **Plano** (etapa 2, `migracao.md`): caminho de ida e de **volta** (rollback); sequência **expandir → migrar → verificar → contrair**; o que acontece com dado escrito durante a transição; como saber se falhou no meio. Gate: `check-migracao.py .sentinela/<slug>`. Modelo:
+  ```markdown
+  # Migração: <o que muda>
+  ## O que muda e quem usa        leitores, escritores, forma atual dos dados, dono
+  ## Janela de compatibilidade    quanto tempo antigo e novo convivem
+  ## Sequência                    1. expandir 2. migrar 3. verificar 4. contrair (o que acontece em cada um)
+  ## Volta (rollback)             como desfazer cada estágio
+  ## Falha no meio                idempotência, como detectar, como retomar
+  ## Contração                    passo destrutivo separado, só com pedido explícito do usuário
+  ## Verificação                  testes por estágio; o que fica "não validado (exige banco)"
+  ```
 - Preserve os dados existentes. Passo destrutivo (remover coluna, campo, rota, tópico) é **separado e autorizado à parte**, nunca implícito: a contração só roda com pedido explícito do usuário, em outra execução.
 - Operação com versões misturadas é segura: o código novo lê o formato antigo e o antigo tolera o novo durante a janela.
 - Retentativas idempotentes; falha parcial visível (log, contagem, marcador de progresso).

@@ -8,11 +8,14 @@ Uso (na raiz do projeto):
                                                  cria o próximo ADR com o modelo e atualiza o índice;
                                                  --substitui marca o ADR N como "Substituído por"
   adr.py status <N> proposto|aceito|obsoleto     muda o status de um ADR e atualiza o índice
+  adr.py verificar                               todo ADR aceito diz como verificar que está sendo seguido:
+                                                 regra em .sentinela/arquitetura.yml que cita o ADR (motivo),
+                                                 ou teste/script/arquivo existente citado em "Como verificar"
 
 Números nunca são reutilizados. Detecta pastas comuns (docs/adr, docs/decisions, architecture/decisions...)
 e o estilo de nome já usado (0001-titulo.md ou ADR-001-titulo.md). Imprime o caminho criado.
 Só escreva ADRs com o consentimento do usuário: é documentação do projeto, não de .sentinela/.
-Saída: 0 ok | 1 recusado | 2 uso inválido.
+Saída: 0 ok | 1 recusado (ou, em verificar, ADR aceito sem verificação) | 2 uso inválido.
 """
 import datetime
 import re
@@ -54,7 +57,8 @@ MODELO = """# ADR-{num}: {titulo}
 - Contras (por que não):
 
 ## Como verificar
-<!-- Como saber que a decisão está sendo seguida: teste, regra de import (check-imports.sh), verificação do catálogo. -->
+<!-- Como saber que a decisão está sendo seguida: regra em .sentinela/arquitetura.yml com motivo citando este ADR
+     (conferida por codekb.py regras), teste, regra de import (check-imports.sh) ou verificação do catálogo. -->
 
 ## Referências
 -
@@ -109,6 +113,39 @@ def mudar_status(a, novo):
     a["arquivo"].write_text(texto, encoding="utf-8")
 
 
+def verificar(dirp):
+    try:
+        regras = Path(".sentinela/arquitetura.yml").read_text(encoding="utf-8")
+    except OSError:
+        regras = ""
+    aceitos = [a for a in adrs(dirp) if a["status"].lower().startswith("aceito")]
+    sem, com = [], []
+    for a in aceitos:
+        texto = a["arquivo"].read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"^## Como verificar\s*\n(.*?)(?=^## |\Z)", texto, re.M | re.S)
+        corpo = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S).strip() if m else ""
+        nome = f"ADR-{a['num']:0{a['largura']}d}"
+        if re.search(rf"ADR-0*{a['num']}\b", regras):
+            com.append(f"{nome}: regra em .sentinela/arquitetura.yml (codekb.py regras)")
+            continue
+        caminhos = [c for c in re.findall(r"`([^`\s]+)`", corpo) if "/" in c or c.endswith((".py", ".sh", ".yml"))]
+        existentes = [c for c in caminhos if Path(c.split("::")[0]).exists()]
+        if existentes:
+            com.append(f"{nome}: {', '.join(existentes)}")
+        elif corpo and not caminhos:
+            com.append(f"{nome}: verificação manual descrita (sem automação)")
+        else:
+            motivo = "caminhos citados não existem: " + ", ".join(caminhos) if caminhos else "'Como verificar' vazio"
+            sem.append(f"{nome} ({a['titulo']}): {motivo}")
+    for c in com:
+        print(f"OK: {c}")
+    for s_ in sem:
+        print(f"FALHA: {s_}")
+    print(f"ADRs aceitos: {len(aceitos)} · sem verificação: {len(sem)}")
+    print("REPROVADO" if sem else "APROVADO")
+    return 1 if sem else 0
+
+
 def main():
     args = sys.argv[1:]
     if not args:
@@ -157,6 +194,8 @@ def main():
         arq.write_text(texto, encoding="utf-8")
         indice(dirp)
         print(arq)
+    elif cmd == "verificar":
+        return verificar(dirp)
     elif cmd == "status":
         if len(args) != 2 or not args[0].isdigit() or args[1] not in STATUS:
             sair(__doc__, 2)
