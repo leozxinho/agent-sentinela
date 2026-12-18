@@ -77,7 +77,11 @@ Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer s
 - `doctor.sh`: diagnóstico de dependências, instalações e estado de `.sentinela/`. Rode quando um hook não agir como esperado.
 - `estado.py`: máquina de estados e trilha do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status). Saída 0 ok, 1 recusado, 2 uso inválido.
 - `check-openapi-diff.py <contrato> [base] [--base-arquivo arq] [--json]`: quebra de contrato contra a base (merge-base, via git worktree) ou contra outro arquivo. Usa o `oasdiff` se instalado; senão, comparação interna. Lê `api-consumers.yaml` (lista de `rota` + `consumidores`) para dizer quem quebra. `--rota "<MÉTODO /path>"` filtra por rota. Saída 0 sem quebra, 1 quebra, 2 erro.
-- `papeis.py menu|lista|resolver|salvar|salvo`: áreas escolhidas pelo usuário (`references/papeis.json`) resolvidas em etapas, skills e scripts.
+- `papeis.py menu|lista|resolver|salvar|salvo|verificacoes`: áreas escolhidas pelo usuário (`references/papeis.json`) resolvidas em etapas, skills, scripts e catálogo de verificações (`references/verificacoes/<área>.md`, 50 por área).
+- `check-design-tokens.py [pastas] [--max N]`: cores e medidas soltas fora dos tokens do design system.
+- `check-i18n.py <locales> [--base pt-BR] [--codigo src]`: chaves de tradução faltando entre idiomas ou usadas no código sem tradução.
+- `check-workflows.py [.github/workflows]`: segurança do GitHub Actions (pull_request_target, injeção de script, permissões, actions sem SHA).
+- `check-secrets.py [caminhos]`: segredos versionados nos arquivos rastreados (valores mascarados).
 - `perfil.py ler|salvar|apagar`: perfil de mentoria usado pelo steering (`~/.mentor-agent/profile.json`).
 - `steering.sh [--sessao | --sem-perfil]`: imprime o steering (`references/steering.md`) para o Claude Code; `--sessao` é o hook `SessionStart` (só em repositório git), `--sem-perfil` é o `install.sh`.
 - `check-trace.py <pasta da feature>`: gate de rastreabilidade requisito → critério → teste. Saída 0 aprovado, 1 reprovado, 2 spec sem IDs.

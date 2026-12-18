@@ -56,7 +56,8 @@ Ao rodar `/sentinela`, aparece um seletor com seleção múltipla (no Kiro, uma 
 - Pular o seletor: `/sentinela --papeis=backend,qa --diff main` ou `/sentinela --todos`.
 - A última seleção fica em `.sentinela/papeis.json` e é usada quando não dá para perguntar (CI com `claude -p`, subagente). O exemplo de CI usa `--todos`.
 - A etapa 0 (contextualização) entra sempre; uma etapa da área escolhida que não se aplica ao projeto continua sendo pulada com motivo.
-- Para mudar o que cada área inclui, edite `skills/sentinela/references/papeis.json` (os testes conferem se as skills e os scripts citados existem).
+- Cada área traz um **catálogo de 50 verificações** (`skills/sentinela/references/verificacoes/<área>.md`, 350 no total), cada uma com id, tema, severidade padrão e como detectar. O relatório cita o id do item (`back-002`, `ux-015`, `ops-014`) e mostra, por área, quantas se aplicaram e quantas tiveram achado. Para ver um catálogo: `python3 skills/sentinela/scripts/papeis.py verificacoes devops --sev HIGH`.
+- Para mudar o que cada área inclui, edite `skills/sentinela/references/papeis.json` e os catálogos (os testes conferem se as skills e os scripts citados existem e se cada área tem pelo menos 50 verificações com ids únicos).
 
 ## Instalação (plugin, recomendado)
 
@@ -154,7 +155,11 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status) e `relatorio` (resumo da trilha: gates reprovados por etapa, aprovações, bloqueios, duração). 0 ok, 1 recusado, 2 uso inválido |
 | `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
 | `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
-| `papeis.py menu\|lista\|resolver\|salvar\|salvo` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts e validações do `--dev`. `menu` gera as perguntas do seletor |
+| `papeis.py menu\|lista\|resolver\|salvar\|salvo\|verificacoes` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts, validações do `--dev` e catálogo de verificações. `menu` gera as perguntas do seletor |
+| `check-design-tokens.py [pastas] [--max N]` | Cores e medidas soltas fora dos tokens do design system (Frontend, UI/UX) |
+| `check-i18n.py <locales> [--base] [--codigo]` | Chaves de tradução faltando entre idiomas ou usadas no código sem tradução |
+| `check-workflows.py [pasta]` | Segurança do GitHub Actions: `pull_request_target` com código do PR, injeção em `run:`, permissões, actions sem SHA (requer PyYAML) |
+| `check-secrets.py [caminhos]` | Segredos versionados nos arquivos rastreados, com valores mascarados (complementa o gitleaks, que cobre o histórico) |
 | `perfil.py ler\|salvar\|apagar` | Perfil de mentoria do steering (`~/.mentor-agent/profile.json`: `user_name`, `agent_name`, `dynamic`). Nomes validados (1 a 40 caracteres) |
 | `check-trace.py .sentinela/<feature>` | Gate de rastreabilidade: requisito (`R1`) → critério (`CA1 (R1)`) → teste no `testes.md`. 0 aprovado, 1 reprovado, 2 spec sem IDs |
 | `changed-files.sh [base]` | Arquivos alterados para `--diff` |

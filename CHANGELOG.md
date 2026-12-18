@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.0
+
+- Catálogo de **50 verificações por área** (350 no total) em `references/verificacoes/<área>.md`: id, tema, severidade padrão e como detectar. O agente percorre o catálogo das áreas escolhidas, cita o id em cada achado e resume por área quantas se aplicaram e quantas tiveram achado. `papeis.py verificacoes <áreas> [--sev]` lista os itens.
+- Scripts novos: `check-design-tokens.py` (valores visuais fora dos tokens), `check-i18n.py` (traduções), `check-workflows.py` (segurança do GitHub Actions) e `check-secrets.py` (segredos versionados), ligados às áreas Frontend, UI/UX, QA, DevOps, Engenheiro e Backend.
+
 ## 2.3.0
 
 ### Áreas (papéis) escolhidas no `/sentinela`

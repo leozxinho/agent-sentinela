@@ -7,6 +7,7 @@ Uso (na raiz do projeto):
   papeis.py resolver <seleção>         JSON com papéis, etapas (em ordem), skills, scripts e validações do --dev
   papeis.py salvar <seleção>           grava a seleção em .sentinela/papeis.json (usada quando não dá para perguntar)
   papeis.py salvo                      imprime a seleção salva (ou nada)
+  papeis.py verificacoes <seleção> [--sev HIGH]   lista as verificações das áreas (id, sev, texto); --sev filtra pela mínima
 
 <seleção>: ids ou números separados por vírgula ou espaço (ex.: "backend,qa", "3 6"), rótulos do menu
 ("Desenvolvedor backend"), ou "todos". A etapa 0 (contextualização) entra sempre.
@@ -70,6 +71,10 @@ def resolver(d, ids):
         for lista, itens in ((skills, p["skills_extra"]), (scripts, p["scripts"]), (validacao, p["dev_validacao"])):
             lista += [i for i in itens if i not in lista]
     etapas_info = [{"numero": n, **d["etapas"][str(n)]} for n in sorted(etapas)]
+    catalogos = []
+    for pid in ids:
+        arq = DADOS.parent / d["papeis"][pid]["verificacoes"]
+        catalogos.append({"papel": pid, "arquivo": str(arq), "total": len(verificacoes(arq))})
     for e in etapas_info:
         if e["skill"] not in skills:
             skills.append(e["skill"])
@@ -83,7 +88,23 @@ def resolver(d, ids):
         "scripts": scripts,
         "dev_validacao": validacao,
         "propostas_arquitetura": any(d["papeis"][i]["propostas_arquitetura"] for i in ids),
+        "verificacoes": catalogos,
+        "total_verificacoes": sum(c["total"] for c in catalogos),
     }
+
+
+CELULA = r"\s*((?:[^|\\]|\\.)+?)\s*\|"
+LINHA = re.compile(r"^\|\s*([a-z]+-\d{3})\s*\|" + CELULA + r"\s*(CRITICAL|HIGH|MEDIUM|LOW)\s*\|" + CELULA + CELULA + r"\s*$")
+
+
+def verificacoes(arquivo):
+    """Linhas do catálogo: [{id, tema, sev, verificacao, detectar}]."""
+    itens = []
+    for linha in Path(arquivo).read_text(encoding="utf-8").splitlines():
+        m = LINHA.match(linha)
+        if m:
+            itens.append(dict(zip(("id", "tema", "sev", "verificacao", "detectar"), m.groups(), strict=True)))
+    return itens
 
 
 def sair(msg, codigo=2):
@@ -117,6 +138,20 @@ def main():
         tmp.write_text(json.dumps({"papeis": ids}, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, SALVO)
         print(",".join(ids))
+    elif cmd == "verificacoes":
+        ordem_sev = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        minima = "LOW"
+        if "--sev" in args:
+            i = args.index("--sev")
+            minima = (args[i + 1] if i + 1 < len(args) else "").upper()
+            if minima not in ordem_sev:
+                sair("ERRO: --sev deve ser CRITICAL, HIGH, MEDIUM ou LOW.")
+            del args[i:i + 2]
+        for c in resolver(d, ids_da_selecao(d, args))["verificacoes"]:
+            itens = [v for v in verificacoes(c["arquivo"]) if ordem_sev.index(v["sev"]) >= ordem_sev.index(minima)]
+            print(f"## {d['papeis'][c['papel']]['rotulo']} ({len(itens)} de {c['total']}) {c['arquivo']}")
+            for v in itens:
+                print(f"{v['id']} [{v['sev']}] {v['verificacao']}  (detectar: {v['detectar']})")
     elif cmd == "salvo":
         try:
             ids = json.loads(SALVO.read_text(encoding="utf-8")).get("papeis") or []

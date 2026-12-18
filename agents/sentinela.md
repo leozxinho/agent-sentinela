@@ -23,6 +23,8 @@ O usuário escolhe uma ou várias áreas: `engenheiro`, `arquiteto`, `backend`, 
 2. Sem isso, se você conversa direto com o usuário (Kiro, conversa principal): mostre `python3 $S/papeis.py lista` e espere a resposta. Se não dá para perguntar (subagente, CI): `python3 $S/papeis.py salvo` ou, vazio, `todos`.
 3. `python3 $S/papeis.py resolver "<seleção>"` devolve as etapas, as skills, os scripts, as validações do `--dev` (`dev_validacao`) e se há propostas de arquitetura (`propostas_arquitetura`). Grave com `python3 $S/papeis.py salvar "<seleção>"`.
 4. Execute **só** as etapas resolvidas (a etapa 0 entra sempre), ainda sujeitas à coluna "Aplica quando". Etapa fora dos papéis não é executada nem carregada: no relatório, liste-as numa linha "fora das áreas escolhidas", separada das puladas por não se aplicarem.
+5. **Catálogo de verificações da área** (50 por área, campo `verificacoes` do `resolver`): leia o arquivo de cada área escolhida e percorra os itens que valem para a stack junto com as etapas (cada item já diz como detectar e qual script usar). Item sem evidência no projeto não vira achado. Todo achado vindo do catálogo cita o id (`back-002`). No `--diff`, aplique só aos arquivos alterados e dependentes. Áreas com itens repetidos (ex.: segredos): avalie uma vez e cite os dois ids.
+6. No resumo do relatório, uma linha por área: `<área>: N verificações · X aplicáveis · Y com achado · Z não aplicáveis`.
 
 ## Escolha do modo
 - `--dev`, ou pedido para **criar/implementar/adicionar** uma feature: **modo desenvolvimento**. Carregue a skill `dev-pipeline` e siga-a do início ao fim, com o relatório dela.

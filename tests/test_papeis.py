@@ -86,3 +86,40 @@ def test_salvar_e_salvo(projeto):
     assert rodar("papeis.py", "salvo", cwd=projeto).stdout.strip() == "qa,devops"
     (projeto / ".sentinela" / "papeis.json").write_text('{"papeis": ["qa", "removido"]}')
     assert rodar("papeis.py", "salvo", cwd=projeto).stdout.strip() == "qa"
+
+
+CATALOGOS = REPO / "skills" / "sentinela" / "references"
+
+
+@pytest.mark.parametrize("papel", list(DADOS["papeis"]))
+def test_catalogo_tem_50_verificacoes_validas(papel):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("papeis", SCRIPTS / "papeis.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    arquivo = CATALOGOS / DADOS["papeis"][papel]["verificacoes"]
+    itens = mod.verificacoes(arquivo)
+    linhas_tabela = [li for li in arquivo.read_text().splitlines() if re.match(r"^\| [a-z]+-\d{3} ", li)]
+    assert len(itens) == len(linhas_tabela), "linha da tabela que o parser não reconhece (| sem escape?)"
+    assert len(itens) >= 50
+    ids = [i["id"] for i in itens]
+    prefixo = ids[0].split("-")[0]
+    assert ids == [f"{prefixo}-{n:03d}" for n in range(1, len(ids) + 1)]
+    for script in set(re.findall(r"`([\w-]+\.(?:py|sh))`", arquivo.read_text())):
+        assert (SCRIPTS / script).is_file(), f"{papel}: {script}"
+
+
+def test_prefixos_dos_catalogos_sao_unicos():
+    prefixos = []
+    for p in DADOS["papeis"].values():
+        texto = (CATALOGOS / p["verificacoes"]).read_text()
+        prefixos.append(re.search(r"^\| ([a-z]+)-001 ", texto, re.M).group(1))
+    assert len(prefixos) == len(set(prefixos))
+
+
+def test_cli_verificacoes_filtra_por_severidade():
+    r = rodar("papeis.py", "verificacoes", "devops", "--sev", "critical")
+    assert r.returncode == 0
+    linhas = [li for li in r.stdout.splitlines() if li.startswith("ops-")]
+    assert linhas and all("[CRITICAL]" in li for li in linhas)
+    assert rodar("papeis.py", "verificacoes", "devops", "--sev", "xyz").returncode == 2

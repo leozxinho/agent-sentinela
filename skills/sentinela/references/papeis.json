@@ -1,88 +1,264 @@
 {
   "versao": 1,
   "etapas": {
-    "0": {"nome": "Contextualização", "skill": "project-orchestrator", "area": null},
-    "1": {"nome": "Regressões das mudanças recentes", "skill": "regression-tester", "area": "regressao"},
-    "2": {"nome": "Bugs", "skill": "bug-hunter", "area": "bugs"},
-    "3": {"nome": "Segurança", "skill": "security-auditor", "area": "seguranca"},
-    "4": {"nome": "Rotas de API", "skill": "api-route-tester", "area": "api"},
-    "5": {"nome": "Qualidade dos testes", "skill": "test-coverage-auditor", "area": "testes"},
-    "6": {"nome": "Performance", "skill": "performance-auditor", "area": "performance"},
-    "7": {"nome": "Observabilidade e resiliência", "skill": "observability-auditor", "area": "observabilidade"},
-    "8": {"nome": "Complexidade desnecessária", "skill": "anti-overengineering", "area": "simplicidade"},
-    "9": {"nome": "Arquitetura", "skill": "architecture-auditor", "area": "arquitetura"},
-    "10": {"nome": "Frontend", "skill": "frontend-auditor", "area": "frontend"},
-    "11": {"nome": "SEO", "skill": "seo", "area": "seo"},
-    "12": {"nome": "UX e usabilidade", "skill": "ux-auditor", "area": "ux"},
-    "13": {"nome": "Entrega e infraestrutura", "skill": "devops-auditor", "area": "devops"}
+    "0": {
+      "nome": "Contextualização",
+      "skill": "project-orchestrator",
+      "area": null
+    },
+    "1": {
+      "nome": "Regressões das mudanças recentes",
+      "skill": "regression-tester",
+      "area": "regressao"
+    },
+    "2": {
+      "nome": "Bugs",
+      "skill": "bug-hunter",
+      "area": "bugs"
+    },
+    "3": {
+      "nome": "Segurança",
+      "skill": "security-auditor",
+      "area": "seguranca"
+    },
+    "4": {
+      "nome": "Rotas de API",
+      "skill": "api-route-tester",
+      "area": "api"
+    },
+    "5": {
+      "nome": "Qualidade dos testes",
+      "skill": "test-coverage-auditor",
+      "area": "testes"
+    },
+    "6": {
+      "nome": "Performance",
+      "skill": "performance-auditor",
+      "area": "performance"
+    },
+    "7": {
+      "nome": "Observabilidade e resiliência",
+      "skill": "observability-auditor",
+      "area": "observabilidade"
+    },
+    "8": {
+      "nome": "Complexidade desnecessária",
+      "skill": "anti-overengineering",
+      "area": "simplicidade"
+    },
+    "9": {
+      "nome": "Arquitetura",
+      "skill": "architecture-auditor",
+      "area": "arquitetura"
+    },
+    "10": {
+      "nome": "Frontend",
+      "skill": "frontend-auditor",
+      "area": "frontend"
+    },
+    "11": {
+      "nome": "SEO",
+      "skill": "seo",
+      "area": "seo"
+    },
+    "12": {
+      "nome": "UX e usabilidade",
+      "skill": "ux-auditor",
+      "area": "ux"
+    },
+    "13": {
+      "nome": "Entrega e infraestrutura",
+      "skill": "devops-auditor",
+      "area": "devops"
+    }
   },
   "papeis": {
     "engenheiro": {
       "rotulo": "Engenheiro de software",
       "resumo": "Corretude e qualidade geral: regressões, bugs, segurança, testes e simplicidade.",
-      "etapas": [1, 2, 3, 5, 8],
-      "skills_extra": ["verificar-impacto", "pr-review", "debug-socratico"],
-      "scripts": ["changed-files.sh", "check-openapi-diff.py"],
-      "dev_validacao": ["security-auditor"],
-      "propostas_arquitetura": false
+      "etapas": [
+        1,
+        2,
+        3,
+        5,
+        8
+      ],
+      "skills_extra": [
+        "verificar-impacto",
+        "pr-review",
+        "debug-socratico"
+      ],
+      "scripts": [
+        "changed-files.sh",
+        "check-openapi-diff.py",
+        "check-secrets.py"
+      ],
+      "dev_validacao": [
+        "security-auditor"
+      ],
+      "propostas_arquitetura": false,
+      "verificacoes": "verificacoes/engenheiro.md"
     },
     "arquiteto": {
       "rotulo": "Arquiteto de software",
       "resumo": "Estrutura e decisões: camadas, dependências, contratos, simplicidade e propostas de arquitetura.",
-      "etapas": [8, 9, 4],
-      "skills_extra": ["clean-arch", "clean-arch-enforcer", "design-api", "grill-me"],
-      "scripts": ["check-imports.sh", "check-openapi.py", "check-openapi-diff.py"],
-      "dev_validacao": ["clean-arch-enforcer"],
-      "propostas_arquitetura": true
+      "etapas": [
+        8,
+        9,
+        4
+      ],
+      "skills_extra": [
+        "clean-arch",
+        "clean-arch-enforcer",
+        "design-api",
+        "grill-me"
+      ],
+      "scripts": [
+        "check-imports.sh",
+        "check-openapi.py",
+        "check-openapi-diff.py"
+      ],
+      "dev_validacao": [
+        "clean-arch-enforcer"
+      ],
+      "propostas_arquitetura": true,
+      "verificacoes": "verificacoes/arquiteto.md"
     },
     "backend": {
       "rotulo": "Desenvolvedor backend",
       "resumo": "Serviço e API: bugs, segurança, rotas e contrato, performance e observabilidade.",
-      "etapas": [2, 3, 4, 6, 7],
-      "skills_extra": ["backend-tdd", "design-api", "cv-pipeline-architect", "verificar-impacto"],
-      "scripts": ["check-openapi.py", "check-openapi-diff.py", "check-imports.sh"],
-      "dev_validacao": ["security-auditor", "api-route-tester"],
-      "propostas_arquitetura": false
+      "etapas": [
+        2,
+        3,
+        4,
+        6,
+        7
+      ],
+      "skills_extra": [
+        "backend-tdd",
+        "design-api",
+        "cv-pipeline-architect",
+        "verificar-impacto"
+      ],
+      "scripts": [
+        "check-openapi.py",
+        "check-openapi-diff.py",
+        "check-imports.sh",
+        "check-secrets.py"
+      ],
+      "dev_validacao": [
+        "security-auditor",
+        "api-route-tester"
+      ],
+      "propostas_arquitetura": false,
+      "verificacoes": "verificacoes/backend.md"
     },
     "frontend": {
       "rotulo": "Desenvolvedor frontend",
       "resumo": "O que roda no navegador: frontend (a11y, segurança no cliente, bundle), SEO, bugs e performance.",
-      "etapas": [10, 11, 2, 6],
+      "etapas": [
+        10,
+        11,
+        2,
+        6
+      ],
       "skills_extra": [],
-      "scripts": ["changed-files.sh"],
-      "dev_validacao": ["frontend-auditor"],
-      "propostas_arquitetura": false
+      "scripts": [
+        "changed-files.sh",
+        "check-design-tokens.py",
+        "check-i18n.py",
+        "check-secrets.py"
+      ],
+      "dev_validacao": [
+        "frontend-auditor"
+      ],
+      "propostas_arquitetura": false,
+      "verificacoes": "verificacoes/frontend.md"
     },
     "uiux": {
       "rotulo": "UI/UX",
       "resumo": "Experiência de uso: heurísticas, estados de tela, formulários, consistência visual e acessibilidade.",
-      "etapas": [12, 10],
+      "etapas": [
+        12,
+        10
+      ],
       "skills_extra": [],
-      "scripts": [],
-      "dev_validacao": ["ux-auditor"],
-      "propostas_arquitetura": false
+      "scripts": [
+        "check-design-tokens.py",
+        "check-i18n.py"
+      ],
+      "dev_validacao": [
+        "ux-auditor"
+      ],
+      "propostas_arquitetura": false,
+      "verificacoes": "verificacoes/uiux.md"
     },
     "qa": {
       "rotulo": "QA",
       "resumo": "Prova por testes: regressões, qualidade dos testes, rotas de API, bugs e rastreabilidade.",
-      "etapas": [1, 5, 4, 2],
-      "skills_extra": ["backend-tdd", "debug-socratico"],
-      "scripts": ["check-trace.py", "changed-files.sh"],
-      "dev_validacao": ["test-coverage-auditor"],
-      "propostas_arquitetura": false
+      "etapas": [
+        1,
+        5,
+        4,
+        2
+      ],
+      "skills_extra": [
+        "backend-tdd",
+        "debug-socratico"
+      ],
+      "scripts": [
+        "check-trace.py",
+        "changed-files.sh",
+        "check-i18n.py"
+      ],
+      "dev_validacao": [
+        "test-coverage-auditor"
+      ],
+      "propostas_arquitetura": false,
+      "verificacoes": "verificacoes/qa.md"
     },
     "devops": {
       "rotulo": "DevOps",
       "resumo": "Entrega e operação: Docker, CI/CD, IaC, segredos, observabilidade e performance em produção.",
-      "etapas": [13, 7, 3, 6],
+      "etapas": [
+        13,
+        7,
+        3,
+        6
+      ],
       "skills_extra": [],
-      "scripts": ["doctor.sh"],
-      "dev_validacao": ["devops-auditor"],
-      "propostas_arquitetura": false
+      "scripts": [
+        "doctor.sh",
+        "check-workflows.py",
+        "check-secrets.py"
+      ],
+      "dev_validacao": [
+        "devops-auditor"
+      ],
+      "propostas_arquitetura": false,
+      "verificacoes": "verificacoes/devops.md"
     }
   },
   "menu": [
-    {"header": "Engenharia", "pergunta": "Quais áreas de engenharia o sentinela deve cobrir?", "papeis": ["engenheiro", "arquiteto", "backend", "frontend"]},
-    {"header": "Produto/Ops", "pergunta": "E de produto, qualidade e operação?", "papeis": ["uiux", "qa", "devops"], "opcao_todos": "Todas as áreas"}
+    {
+      "header": "Engenharia",
+      "pergunta": "Quais áreas de engenharia o sentinela deve cobrir?",
+      "papeis": [
+        "engenheiro",
+        "arquiteto",
+        "backend",
+        "frontend"
+      ]
+    },
+    {
+      "header": "Produto/Ops",
+      "pergunta": "E de produto, qualidade e operação?",
+      "papeis": [
+        "uiux",
+        "qa",
+        "devops"
+      ],
+      "opcao_todos": "Todas as áreas"
+    }
   ]
 }
