@@ -64,14 +64,14 @@ Motivo da ordem: primeiro garantir que nada quebrou (1), depois corretude e segu
 - Execute `project-orchestrator`: stack, comandos de build/lint/type-check/testes, assinaturas e skills a usar.
 - Leia CLAUDE.md, README e arquivos de pendências; siga as regras do projeto.
 - `git status` e `git log --oneline -10`.
-- Leia `.sentinela/ignore.yml` (se existir) e o cabeçalho do último relatório do mesmo modo em `.sentinela/auditorias/`.
+- Leia `.sentinela/aprendizados.md` e `.sentinela/ignore.yml` (se existirem) e o cabeçalho do último relatório do mesmo modo em `.sentinela/auditorias/`.
 - Rode a suíte de testes uma vez como linha de base (testes que dependem de banco: não rode; registre).
 
 ## Auditoria incremental (`--diff [base]`)
 Para uso no dia a dia e em CI. Mesmo formato de relatório, marcado **"auditoria incremental"**.
 1. Escopo: `bash $S/changed-files.sh [base]`. Sem arquivos alterados: diga isso e encerre.
 2. Acrescente os dependentes diretos: arquivos que importam ou chamam os módulos alterados (rg pelo nome do módulo/função exportada). Não expanda além de um nível.
-3. Etapas: 1 sempre; 2, 3 e 5 sobre o escopo; 4 se mudou rota, contrato ou auth; 6 se mudou query, loop sobre I/O ou inferência; 7 se mudou cliente externo, worker ou config de serviço; 8 só nos arquivos novos; 9 só se mudou import entre camadas ou criou módulo (rode `check-imports.sh`); 10 e 11 só se mudaram arquivos de interface ou páginas.
+3. Etapas: 1 sempre; 2, 3 e 5 sobre o escopo; 4 se mudou rota, contrato ou auth (se o contrato OpenAPI versionado mudou, rode `python3 $S/check-openapi-diff.py <contrato> [base]`: cada QUEBRA vira achado HIGH na área API, com os consumidores afetados se houver `api-consumers.yaml`; schema só gerado pelo código e não versionado: registre "quebra de contrato não verificada"); 6 se mudou query, loop sobre I/O ou inferência; 7 se mudou cliente externo, worker ou config de serviço; 8 só nos arquivos novos; 9 só se mudou import entre camadas ou criou módulo (rode `check-imports.sh`); 10 e 11 só se mudaram arquivos de interface ou páginas.
 4. Testes: os afetados pelo escopo; a suíte completa só se o projeto for pequeno ou se a mudança tocar código compartilhado.
 5. Notas: só das áreas executadas; não dê nota geral comparável à da auditoria completa e compare só com o último relatório `modo: diff`.
 
@@ -109,7 +109,9 @@ Termine perguntando ao usuário qual proposta ele quer seguir. **Não implemente
 - Próximos passos: `/security-review` antes do commit e `/code-review` após correções.
 
 ### Salvar e encerrar
-Salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md` com o cabeçalho YAML de regras-comuns e informe o caminho. Depois, `rm -f .sentinela/ativo`.
+Salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md` com o cabeçalho YAML de regras-comuns e informe o caminho. Registre na trilha: `python3 $S/estado.py evento auditoria "<modo> nota=<nota> arquivo=<caminho>"`. Depois, `rm -f .sentinela/ativo`.
+
+Se o usuário apontar um falso positivo ou um padrão do projeto que a auditoria não conhecia, proponha o registro em `.sentinela/aprendizados.md` (regras-comuns, seção Aprendizados).
 
 ## Aplicar correções (somente se o pedido contiver `--fix`)
 - Exija git limpo (fora de `.sentinela/`); se não estiver, avise e pare.

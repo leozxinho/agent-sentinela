@@ -58,9 +58,26 @@ achados: {critical: 0, high: 2, medium: 5, low: 3, ignorados: 1}
 ```
 Antes de salvar, leia só o cabeçalho (até o segundo `---`) do relatório anterior **do mesmo modo** e mostre a evolução no resumo executivo: `Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`. Sem relatório anterior: "primeira auditoria". Não compare diff com completo.
 
+## Aprendizados: `.sentinela/aprendizados.md`
+Regras do projeto aprendidas com o usuário, lidas no início de toda execução (Etapa 0 da auditoria, Etapa 1 do `--dev`).
+- Registre quando o usuário corrigir algo que vale além do caso atual: falso positivo recorrente, padrão do projeto que a skill desconhecia, preferência de design recusada num gate.
+- Uma linha por regra: `- AAAA-MM-DD [área] regra (origem: gate da etapa N de <slug> | auditoria AAAA-MM-DD)`.
+- Antes de gravar, mostre a linha e confirme com o usuário. Não registre achados aceitos (isso é `ignore.yml`) nem decisões de uma feature só (isso é `estado.md`).
+- Aprendizado que contradiz uma regra deste arquivo (banco, segurança, testes): não registre; explique o porquê.
+
+## Trilha de auditoria: `.sentinela/audit.jsonl`
+Uma linha JSON por evento, só acréscimo: pipeline `--dev` (início, gates, aprovações, avanços, bloqueios), bloqueios de banco e de escrita pelos hooks, e auditorias salvas. Não edite nem apague. Versionar é opcional.
+
 ## Scripts
 Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer skill do sentinela (ou na pasta indicada pelo agente):
 - `check-imports.sh [dir...]`: gate da regra de dependência. Saída 0 aprovado, 1 reprovado, 3 sem camadas.
 - `check-openapi.py <arquivo>`: gate do contrato OpenAPI. Saída 0 aprovado, 1 reprovado, 2 arquivo inválido.
 - `changed-files.sh [base]`: arquivos alterados para o modo `--diff`.
+- `doctor.sh`: diagnóstico de dependências, instalações e estado de `.sentinela/`. Rode quando um hook não agir como esperado.
+- `estado.py`: máquina de estados e trilha do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status). Saída 0 ok, 1 recusado, 2 uso inválido.
+- `check-openapi-diff.py <contrato> [base] [--base-arquivo arq] [--json]`: quebra de contrato contra a base (merge-base, via git worktree) ou contra outro arquivo. Usa o `oasdiff` se instalado; senão, comparação interna. Lê `api-consumers.yaml` (lista de `rota` + `consumidores`) para dizer quem quebra. `--rota "<MÉTODO /path>"` filtra por rota. Saída 0 sem quebra, 1 quebra, 2 erro.
+- `perfil.py ler|salvar|apagar`: perfil de mentoria usado pelo steering (`~/.mentor-agent/profile.json`).
+- `steering.sh [--sessao | --sem-perfil]`: imprime o steering (`references/steering.md`) para o Claude Code; `--sessao` é o hook `SessionStart` (só em repositório git), `--sem-perfil` é o `install.sh`.
+- `check-trace.py <pasta da feature>`: gate de rastreabilidade requisito → critério → teste. Saída 0 aprovado, 1 reprovado, 2 spec sem IDs.
 - `block-db.sh`: hook que bloqueia acesso a banco (não chame manualmente).
+- `guard-escrita.py`: hook que bloqueia escrita de código nas etapas 1 a 3 do `--dev` (não chame manualmente).

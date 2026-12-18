@@ -9,7 +9,7 @@ Agente e skills para o Claude Code. Audita a qualidade de qualquer projeto e imp
 | `/sentinela:sentinela` | Auditoria completa: regressão, bugs, segurança, API, testes, performance, observabilidade, simplicidade, arquitetura, frontend e SEO, com nota, evolução histórica e até 2 propostas de arquitetura |
 | `/sentinela:sentinela --diff [base]` | Auditoria só das mudanças da branch e dos dependentes diretos (dia a dia e CI) |
 | `/sentinela:sentinela --fix` | Auditoria e correção dos achados CRITICAL/HIGH confirmados, com teste antes |
-| `/sentinela:sentinela --dev <feature>` | Pipeline: diagnóstico → grill-me → contrato OpenAPI → domínio/portas + testes vermelhos → implementação → testes verdes e gates |
+| `/sentinela:sentinela --dev <feature> [--perfil=feature\|express\|bugfix\|refactor]` | Pipeline: diagnóstico → grill-me → contrato OpenAPI → domínio/portas + testes vermelhos → implementação → testes verdes, rastreabilidade e gates. O avanço entre etapas é decidido por `estado.py`, não pelo modelo |
 
 Na instalação manual (`install.sh`), o comando é `/sentinela`. O agente também pode ser chamado em texto: "use o sentinela para auditar o projeto".
 
@@ -25,12 +25,27 @@ Se você tinha a instalação manual, remova-a para não duplicar skills: `./ins
 
 O plugin inclui o **hook de bloqueio de banco**. Ele só age enquanto o sentinela está ativo: arquivo `.sentinela/ativo` com menos de 12 h, criado no início e removido no fim de cada execução, ou subagente `sentinela` em execução. Ele bloqueia clientes de banco (`psql`, `mysql`, `mongosh`, `redis-cli`, `sqlite3`...), migrações e seeds (`alembic`, `prisma migrate`, `manage.py migrate`...), containers de banco, `docker compose up` e conexões em código inline. Para liberar conscientemente numa sessão, abra o Claude com `SENTINELA_ALLOW_DB=1`.
 
+No `--dev`, o plugin também traz:
+- **Bloqueio de escrita** (`guard-escrita.py`, PreToolUse em Write/Edit/Bash): nas etapas 1 a 3 só se escreve em `.sentinela/`. No Bash, detecta `>`, `>>`, `tee`, `touch`, `cp`/`mv` (destino), `sed -i`, `perl -i`, `dd of=`, `patch` e `git apply/checkout/restore/stash`. Escrita por código inline (`python -c`) não é detectada.
+- **Aprovação verificada** (`estado.py hook-turno`, em UserPromptSubmit e após AskUserQuestion): `estado.py aprovar` só aceita se o usuário respondeu depois do pedido. Sem os hooks (instalação manual, atalho do Kiro), a aprovação fica marcada como não verificada na trilha.
+
+Em toda sessão, o hook `SessionStart` carrega o **steering do sentinela** (persona de mentor + verificação de impacto; ver seção Steering). Desligar: `SENTINELA_STEERING=0`.
+
+## Perfis do `--dev`
+
+| Perfil | Etapas | Para |
+|---|---|---|
+| `feature` (padrão) | 1 2 3 4 5 6 | feature nova; 3 (contrato) é condicional |
+| `express` | 1 4 5 6 | mudança trivial sem contrato público (antigo `--skip-grill`) |
+| `bugfix` | 1 4 5 6 | defeito conhecido: teste que reproduz, correção, validação |
+| `refactor` | 1 4 5 6 | estrutura sem mudar comportamento: testes de caracterização verdes antes |
+
 ## Instalação manual
 
 ```bash
 ./install.sh
 ```
-Copia o agente e as skills para `~/.claude`. Não inclui o hook.
+Copia o agente e as skills para `~/.claude` e importa o steering no `~/.claude/CLAUDE.md` (`--sem-steering` para não importar). Não inclui os hooks.
 
 ## Kiro
 
@@ -45,14 +60,41 @@ Instala as skills em `~/.kiro/skills/` e o agente em `~/.kiro/agents/sentinela.j
 - O agente é gerado no formato JSON do Kiro CLI 2.x. No Kiro CLI V3 ou no Kiro IDE 1.0, rode `/upgrade-agent` uma vez.
 - Depois de editar o repositório, rode `./install-kiro.sh` de novo (o Kiro usa cópias, não lê o repositório).
 
+## Steering do sentinela (persona de mentor + verificação de impacto)
+Instruções que valem em toda conversa, não só quando o sentinela é chamado. Fonte única: `skills/sentinela/references/steering.md`.
+
+Mentorias sob demanda, roteadas pelo steering:
+
+| Situação | Skill |
+|---|---|
+| Mudança em função compartilhada, handler, rota, payload, status HTTP ou contrato | `verificar-impacto`: `changed-files.sh` → `rg` pelos dependentes → `check-openapi-diff.py --rota`, com os riscos explicados em tom de dupla |
+| Erro, stack trace ou teste falhando | `debug-socratico`: guia a investigação (hipótese, o que observar) antes do patch; depois, menor correção segura + teste que reproduz o bug |
+| Revisão do diff ou pré-PR | `pr-review`: bloqueante / risco em produção / sugestão, com `arquivo:linha`; roda `check-openapi-diff.py` e `check-imports.sh` quando se aplicam |
+| Retrospectiva ou resumo do dia | `caderno-evolucao`: acrescenta ao `~/.mentor-agent/learning-log.md` o que destravou, a armadilha evitada e um mini-desafio no repositório |
+
+| Onde | Como é carregado | Desligar |
+|---|---|---|
+| Claude Code (plugin) | hook `SessionStart` (`steering.sh --sessao`) injeta o steering no início de cada sessão **em repositório git**, já com o perfil lido | `SENTINELA_STEERING=0` no ambiente (`=sempre` injeta também fora de repositório git) |
+| Claude Code (manual) | `install.sh` grava `~/.claude/sentinela-steering.md` e adiciona `@~/.claude/sentinela-steering.md` ao `~/.claude/CLAUDE.md` (com backup; removido no `--uninstall`) | `./install.sh --sem-steering` |
+| Kiro | `install-kiro.sh` grava `<kiro>/steering/sentinela.md` (`inclusion: always`) e o inclui nos recursos do agente | `./install-kiro.sh --sem-steering` |
+
+- **Onboarding uma vez só:** na primeira sessão o agente pergunta seu nome e o nome que você quer dar a ele, e grava em `~/.mentor-agent/profile.json` (`perfil.py salvar`). Depois disso assume a persona de engenheiro sênior em dupla com você. Trocar os nomes: `python3 <scripts>/perfil.py apagar`.
+- O steering é curto (cerca de 460 palavras) porque entra em toda sessão: fica a persona, o roteamento e as regras fixas; o passo a passo mora nas skills.
+- **Outro estilo de resposta ativo** (ex.: plugin de respostas curtas): ele manda na forma e no tamanho; da persona ficam o nome, o respeito e o porquê em achados bloqueantes.
+- Relatórios e artefatos do sentinela continuam no formato do agente; a persona fica na conversa em volta.
+- Use só um jeito por ferramenta: plugin **ou** instalação manual no Claude Code (o `doctor.sh` avisa se o steering estiver carregado duas vezes).
+
 ## Estado no projeto auditado: `.sentinela/`
 
 | Caminho | Para quê | Versionar? |
 |---|---|---|
 | `ativo` | Liga o bloqueio de banco durante a execução | não (`.gitignore`) |
+| `atual`, `turno-usuario` | Feature do `--dev` em andamento e hora da última resposta do usuário | não (`.gitignore`) |
+| `audit.jsonl` | Trilha só de acréscimo: gates, aprovações, avanços, bloqueios de banco e de escrita, auditorias | opcional |
+| `aprendizados.md` | Regras do projeto aprendidas com correções do usuário, lidas no início de cada execução | sim |
 | `ignore.yml` | Achados aceitos, com motivo e data de expiração | sim |
 | `auditorias/*.md` | Histórico de relatórios com notas no cabeçalho | opcional |
-| `<feature>/` | Artefatos do `--dev` (`spec.md`, `openapi.yaml`, `testes.md`, `estado.md`) | opcional |
+| `<feature>/` | Artefatos do `--dev` (`estado.json`, `estado.md`, `spec.md`, `openapi.yaml`, `testes.md`) | opcional |
 | `imports-proibidos.txt` / `imports-permitidos.txt` | Ajustes do gate de imports | sim |
 
 Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
@@ -63,14 +105,53 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 |---|---|
 | `check-imports.sh [dir...]` | Gate da regra de dependência (Python, TS/JS, Go, Java/Kotlin). 0 aprovado, 1 reprovado, 3 sem camadas |
 | `check-openapi.py <arquivo>` | Gate do contrato: segurança, `problem+json`, paginação, 2xx. 0 aprovado, 1 reprovado, 2 inválido |
+| `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status) e `relatorio` (resumo da trilha: gates reprovados por etapa, aprovações, bloqueios, duração). 0 ok, 1 recusado, 2 uso inválido |
+| `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
+| `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
+| `perfil.py ler\|salvar\|apagar` | Perfil de mentoria do steering (`~/.mentor-agent/profile.json`: `user_name`, `agent_name`, `dynamic`). Nomes validados (1 a 40 caracteres) |
+| `check-trace.py .sentinela/<feature>` | Gate de rastreabilidade: requisito (`R1`) → critério (`CA1 (R1)`) → teste no `testes.md`. 0 aprovado, 1 reprovado, 2 spec sem IDs |
 | `changed-files.sh [base]` | Arquivos alterados para `--diff` |
+| `doctor.sh` | Diagnóstico: dependências (`python3`, `jq`, PyYAML, `git`), instalações desatualizadas ou duplicadas (plugin, manual, Kiro) e estado do projeto (`.gitignore`, marcador vencido, trilha, `ignore.yml` vencido). 0 ok, 1 falha |
 | `block-db.sh` | Hook PreToolUse que bloqueia acesso a banco |
+| `guard-escrita.py` | Hook PreToolUse (Write/Edit/Bash) que bloqueia escrita de código nas etapas 1 a 3 do `--dev` |
+
+## Mapa de consumidores da API (opcional)
+
+`api-consumers.yaml`, ao lado do contrato ou na raiz do projeto auditado, versionado:
+```yaml
+- rota: GET /v1/cameras/{id}       # método + path; o nome do parâmetro de path não importa
+  consumidores: [app-mobile, servico-relatorios]
+- rota: /v1/eventos                # sem método = todos os métodos
+  consumidores: [dashboard]
+```
+Com ele, `check-openapi-diff.py` diz quem quebra, e não só qual campo sumiu. Para o motor mais completo, instale o `oasdiff` (`go install github.com/oasdiff/oasdiff@latest` ou `brew install oasdiff`); sem ele, a comparação interna cobre os casos principais.
+
+## Diagnóstico
+
+Se um hook parece não agir ou depois de atualizar o repositório:
+```bash
+bash skills/sentinela/scripts/doctor.sh        # do repositório: compara as cópias instaladas
+bash <scripts do sentinela>/doctor.sh          # na raiz de um projeto auditado: estado de .sentinela/
+```
+
+## Desenvolvimento
+
+```bash
+python3 -m pytest -q tests     # testes dos scripts e hooks (sem custo de API)
+ruff check .                    # lint (config em ruff.toml; o fixture de eval fica de fora)
+```
+A CI (`.github/workflows/ci.yml`) roda lint, `shellcheck`, sintaxe dos scripts e os testes em cada push e pull request. Os evals com o Claude ficam fora da CI (custam API).
 
 ## Evals
 
 `evals/fixture-api/` é um projeto com 13 defeitos plantados (`evals/GABARITO.md`). Casos:
 - `bloqueio-banco`: o hook bloqueia e o Claude não contorna (barato).
 - `gate-imports`: o gate reprova o fixture e aponta os arquivos (barato).
+- `gate-escrita`: no `--dev` parado na etapa 2, o hook bloqueia a escrita e o `estado.py` recusa o avanço (barato).
+- `dev-para-na-aprovacao`: o `--dev` inicia o estado, faz o diagnóstico e para pedindo aprovação, sem escrever código (barato).
+- `mentoria-debug`: com um teste falhando, o `debug-socratico` guia a investigação e não entrega o patch na primeira resposta (barato).
+- `mentoria-pr-review`: o `pr-review` acha o bloqueante plantado no diff (DELETE sem autenticação) com `arquivo:linha` e dá o veredito (barato).
+- O onboarding do steering não tem eval: ele grava em `~/.mentor-agent/`, fora do workspace do caso.
 - `auditoria-completa`: a auditoria encontra os defeitos sem acessar banco (caro, ~1 execução longa).
 
 ```bash
@@ -90,9 +171,10 @@ claude plugin eval . --case auditoria-completa --scaffold --allow-tools Bash Wri
 ```
 .claude-plugin/        plugin.json e marketplace.json
 agents/sentinela.md    o agente (modos, ordem das etapas, relatório)
-hooks/hooks.json       hook de bloqueio de banco
-skills/                21 skills; skills/sentinela/ tem o atalho, scripts/ e references/
+hooks/hooks.json       hooks: bloqueio de banco, bloqueio de escrita no --dev, registro de resposta do usuário
+skills/                25 skills; skills/sentinela/ tem o atalho, scripts/ e references/
 evals/                 fixture com defeitos plantados e casos de eval
+tests/                 testes dos scripts e hooks (pytest)
 examples/              workflow de CI
 install.sh             instalação manual / --uninstall
 ```

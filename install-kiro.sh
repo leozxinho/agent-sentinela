@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Instala o sentinela no Kiro (CLI e IDE): skills em <kiro>/skills/ e agente em <kiro>/agents/sentinela.json.
+# Instala o sentinela no Kiro (CLI e IDE): skills em <kiro>/skills/, agente em <kiro>/agents/sentinela.json e
+# steering (persona de mentor + verificação de impacto) em <kiro>/steering/sentinela.md.
+# --sem-steering: não instala o steering (e remove um instalado antes).
 #
 # Uso:
 #   ./install-kiro.sh                       global (~/.kiro)
@@ -15,10 +17,12 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
 DEST="${KIRO_HOME:-$HOME/.kiro}"
 ACAO=install
+SEM_STEERING=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --workspace) DEST="$(cd "${2:?informe a pasta do projeto}" && pwd)/.kiro"; shift 2 ;;
     --uninstall) ACAO=uninstall; shift ;;
+    --sem-steering) SEM_STEERING=1; shift ;;
     *) echo "opção desconhecida: $1" >&2; exit 2 ;;
   esac
 done
@@ -26,7 +30,7 @@ command -v python3 >/dev/null || { echo "ERRO: python3 é necessário" >&2; exit
 BK="$DEST/backups/sentinela-$(date +%Y%m%d-%H%M%S)"
 
 backup() {
-  if [ -e "$1" ]; then mkdir -p "$BK/$2" && cp -r "$1" "$BK/$2/" && echo "backup: $BK/$2/$(basename "$1")"; fi
+  if [ -e "$1" ]; then mkdir -p "$BK/$2" && cp -R "$1" "$BK/$2/" && echo "backup: $BK/$2/$(basename "$1")"; fi
 }
 
 if [ "$ACAO" = uninstall ]; then
@@ -38,6 +42,9 @@ if [ "$ACAO" = uninstall ]; then
   if [ -f "$DEST/agents/sentinela.json" ]; then
     backup "$DEST/agents/sentinela.json" agents && rm -f "$DEST/agents/sentinela.json" && echo "removido: agente sentinela"
   fi
+  if [ -f "$DEST/steering/sentinela.md" ]; then
+    backup "$DEST/steering/sentinela.md" steering && rm -f "$DEST/steering/sentinela.md" && echo "removido: steering sentinela"
+  fi
   exit 0
 fi
 
@@ -46,17 +53,20 @@ for skill in "$DIR"/skills/*/; do
   name="$(basename "$skill")"
   backup "$DEST/skills/$name" skills
   rm -rf "$DEST/skills/$name"
-  cp -r "$skill" "$DEST/skills/$name"
+  cp -R "$skill" "$DEST/skills/$name"
   find "$DEST/skills/$name" -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
   [ -d "$DEST/skills/$name/scripts" ] && chmod 755 "$DEST/skills/$name"/scripts/*
   echo "skill:  $name"
 done
 
 backup "$DEST/agents/sentinela.json" agents
-DEST="$DEST" DIR="$DIR" python3 - <<'PY'
+backup "$DEST/steering/sentinela.md" steering
+if [ "$SEM_STEERING" = 1 ]; then rm -f "$DEST/steering/sentinela.md"; fi
+DEST="$DEST" DIR="$DIR" SEM_STEERING="$SEM_STEERING" python3 - <<'PY'
 import json, os, re
 
 dest, src = os.environ["DEST"], os.environ["DIR"]
+com_steering = os.environ["SEM_STEERING"] != "1"
 skills = os.path.join(dest, "skills")
 scripts = os.path.join(skills, "sentinela", "scripts")
 
@@ -96,10 +106,19 @@ preambulo = f"""# Execução no Kiro
 - Pasta de scripts do sentinela (`$S`): `{scripts}`. Referências: `$S/../references/`. Ignore o passo "Localize o sentinela".
 - "Carregar a skill X" = usar a skill X disponível nos recursos deste agente (ou ler `{skills}/X/SKILL.md`). Ignore menções à ferramenta Skill, à ferramenta Agent, a subagentes e ao prefixo `sentinela:` de plugin.
 - O hook preToolUse deste agente bloqueia comandos de banco em `execute_bash`; comando bloqueado: não contorne, registre "não validado (exige banco)".
-- Ao pedir aprovação do usuário (modo --dev), pare e espere a resposta.
+- Ao pedir aprovação do usuário (modo --dev), pare e espere a resposta. O hook userPromptSubmit registra a resposta para `estado.py aprovar`; o hook preToolUse em `fs_write` bloqueia escrita de código nas etapas 1 a 3.
 
 """
+# 4. Steering (persona de mentor + verificação de impacto), com o caminho dos scripts preenchido
+steering = os.path.join(dest, "steering", "sentinela.md")
+if com_steering:
+    os.makedirs(os.path.dirname(steering), exist_ok=True)
+    texto = open(os.path.join(src, "skills", "sentinela", "references", "steering.md"), encoding="utf-8").read().replace("{{SCRIPTS}}", scripts)
+    open(steering, "w", encoding="utf-8").write(texto)
+    print(f"steering: {steering}")
+
 hook = f"SENTINELA_FORCE=1 '{os.path.join(scripts, 'block-db.sh')}'"
+guarda = f"python3 '{os.path.join(scripts, 'guard-escrita.py')}'"
 agente = {
     "name": "sentinela",
     "description": campo(fm, "description"),
@@ -108,8 +127,15 @@ agente = {
     "tools": ["read", "write", "shell", "grep", "glob", "thinking", "todo"],
     "toolAliases": {},
     "allowedTools": ["read", "grep", "glob", "thinking", "todo"],
-    "resources": [f"skill://{skills}/*/SKILL.md"],
-    "hooks": {"preToolUse": [{"matcher": "execute_bash", "command": hook, "timeout_ms": 10000}]},
+    "resources": [f"skill://{skills}/*/SKILL.md"] + ([f"file://{steering}"] if com_steering else []),
+    "hooks": {
+        "preToolUse": [
+            {"matcher": "execute_bash", "command": hook, "timeout_ms": 10000},
+            {"matcher": "fs_write", "command": guarda, "timeout_ms": 10000},
+            {"matcher": "execute_bash", "command": guarda, "timeout_ms": 10000},
+        ],
+        "userPromptSubmit": [{"command": f"python3 '{os.path.join(scripts, 'estado.py')}' hook-turno", "timeout_ms": 10000}],
+    },
     "toolsSettings": {},
     "includeMcpJson": False,
     "model": None,

@@ -1,5 +1,5 @@
 {
-  "description": "Bloqueia comandos que acessam banco de dados enquanto o sentinela está ativo.",
+  "description": "Bloqueia acesso a banco enquanto o sentinela está ativo; no --dev, bloqueia escrita de código antes da etapa 4 e registra as respostas do usuário para validar aprovações; no início da sessão, carrega o steering do sentinela (persona de mentor + verificação de impacto).",
   "hooks": {
     "PreToolUse": [
       {
@@ -8,6 +8,50 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/block-db.sh\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/guard-escrita.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/estado.py\" hook-turno",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/estado.py\" hook-turno",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/steering.sh\" --sessao",
             "timeout": 10
           }
         ]

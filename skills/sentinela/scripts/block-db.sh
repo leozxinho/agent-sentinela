@@ -12,12 +12,36 @@ set -u
 [ "${SENTINELA_ALLOW_DB:-0}" = "1" ] && exit 0
 
 input="$(cat)"
-command -v jq >/dev/null 2>&1 || exit 0   # sem jq não dá para ler o payload; não bloqueia às cegas
 
-cmd="$(jq -r '(.tool_input | if type == "string" then . else (.command // .cmd // empty) end) // empty' <<<"$input" 2>/dev/null)"
+# Lê o payload com jq ou, na falta dele, com python3. Sem nenhum dos dois não dá para ler o
+# payload: não bloqueia às cegas (o doctor.sh avisa).
+campo() { # $1 = cmd | agent | cwd
+  if command -v jq >/dev/null 2>&1; then
+    case "$1" in
+      cmd) jq -r '(.tool_input | if type == "string" then . else (.command // .cmd // empty) end) // empty' ;;
+      agent) jq -r '.agent_type // .subagent_type // empty' ;;
+      cwd) jq -r '.cwd // empty' ;;
+    esac <<<"$input" 2>/dev/null
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+k = sys.argv[1]
+if k == "cmd":
+    t = d.get("tool_input")
+    v = t if isinstance(t, str) else (t or {}).get("command") or (t or {}).get("cmd")
+elif k == "agent":
+    v = d.get("agent_type") or d.get("subagent_type")
+else:
+    v = d.get(k)
+print(v or "")' "$1" <<<"$input" 2>/dev/null
+  fi
+}
+
+cmd="$(campo cmd)"
 [ -z "$cmd" ] && exit 0
-agent="$(jq -r '.agent_type // .subagent_type // empty' <<<"$input")"
-cwd="$(jq -r '.cwd // empty' <<<"$input")"
+agent="$(campo agent)"
+cwd="$(campo cwd)"
 
 ativo=0
 [ "${SENTINELA_FORCE:-0}" = "1" ] && ativo=1
@@ -71,6 +95,16 @@ padroes=(
 
 for p in "${padroes[@]}"; do
   if grep -qiE -- "$p" <<<"$cmd"; then
+    # trilha de auditoria: .sentinela/audit.jsonl mais próximo do cwd (se existir)
+    dir="${cwd:-$PWD}"
+    while [ -n "$dir" ] && [ "$dir" != "/" ]; do
+      if [ -d "$dir/.sentinela" ]; then
+        python3 -c 'import json, sys; print(json.dumps({"ts": sys.argv[1], "evento": "banco_bloqueado", "detalhe": sys.argv[2]}, ensure_ascii=False))' \
+          "$(date -Iseconds)" "$cmd" >>"$dir/.sentinela/audit.jsonl" 2>/dev/null
+        break
+      fi
+      dir="$(dirname "$dir")"
+    done
     {
       echo "BLOQUEADO pelo sentinela: o comando acessa ou prepara acesso a banco de dados."
       echo "Regra: nunca acessar banco (nem de teste). Teste persistência com mocks/fakes do repositório ou da sessão/driver."
