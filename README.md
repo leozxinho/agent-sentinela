@@ -1,6 +1,32 @@
 # sentinela
 
-Agente e skills para o Claude Code. Audita a qualidade de qualquer projeto e implementa features por um pipeline com gates. **Nunca acessa banco de dados**: os testes usam só mocks e fakes.
+Agente e skills para o Claude Code e o Kiro. Audita a qualidade de qualquer projeto e implementa features por um pipeline com gates. **Nunca acessa banco de dados**: os testes usam só mocks e fakes.
+
+## Para que serve
+
+Assistentes de código com IA escrevem rápido, mas sozinhos tendem a pular etapas: mudam código sem entender o impacto, dizem que "funciona" sem prova, quebram contratos de API sem perceber e, às vezes, encostam no banco de dados para testar. O sentinela é uma **equipe de engenharia de qualidade dentro do assistente**: dá a ele um método, ferramentas determinísticas e travas para que o trabalho saia revisado, testado e rastreável.
+
+Ele faz três coisas:
+
+1. **Audita o projeto** (`/sentinela`, `/sentinela --diff`). Revisa o código como uma equipe sênior: regressões, bugs, segurança, API e contrato, testes, performance, observabilidade, simplicidade, arquitetura, frontend, SEO, UX e infraestrutura. Você escolhe as áreas que importam (Engenheiro, Arquiteto, Backend, Frontend, UI/UX, QA, DevOps) e recebe um relatório com nota de 0 a 10 por área, achados com `arquivo:linha` e criticidade, vitórias rápidas, evolução em relação à auditoria anterior e até duas propostas de arquitetura para você decidir. Com `--fix`, corrige os achados graves, sempre com um teste antes.
+2. **Desenvolve features com segurança** (`/sentinela --dev`). Conduz a feature por um pipeline com gates: diagnóstico, desafio da ideia, contrato de API, modelagem com testes que falham primeiro, implementação e validação final. Quem decide se pode avançar é um script (`estado.py`), não o modelo: sem gate aprovado e sem a sua aprovação, a etapa não muda, e o código do projeto não pode ser escrito antes da hora.
+3. **Trabalha em dupla com você** (steering e mentorias). Em toda sessão, assume a persona de um engenheiro sênior que trata você pelo nome. Ajuda a depurar sem entregar a resposta pronta (`debug-socratico`), revisa o diff antes do PR (`pr-review`), verifica o impacto de mudanças em funções, rotas e contratos (`verificar-impacto`) e registra o que você aprendeu (`caderno-evolucao`).
+
+**O que o diferencia de pedir "revise meu código" ao assistente:**
+- **Evidência, não opinião:** todo achado aponta arquivo, linha e o caminho até a falha; o que não pôde ser verificado aparece como "não validado".
+- **Travas que o modelo não consegue ignorar:** hooks bloqueiam acesso a banco, escrita de código fora da etapa e aprovações sem resposta sua.
+- **Ferramentas determinísticas:** scripts para arquivos alterados, regra de camadas, contrato OpenAPI, quebra de contrato contra a branch base, rastreabilidade requisito → teste e trilha de auditoria.
+- **Você no controle:** a arquitetura nunca muda sem a sua decisão, quebra de contrato exige o seu aceite registrado e nada é commitado pelo sentinela.
+
+**Para quem:** devs e times que usam Claude Code ou Kiro e querem auditar um projeto antes de produção, revisar cada PR (localmente ou na CI), implementar features com TDD e contrato primeiro, ou aprender com um mentor enquanto trabalham.
+
+**Uso rápido:**
+```bash
+/sentinela:sentinela                         # escolhe as áreas e audita o projeto inteiro
+/sentinela:sentinela --diff main             # audita só o que mudou na branch
+/sentinela:sentinela --dev "filtro por status em GET /cameras"   # feature pelo pipeline com gates
+/sentinela:pr-review                          # revisão rápida do diff antes do PR
+```
 
 ## Modos
 
