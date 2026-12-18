@@ -1,0 +1,6 @@
+# Lint dos scripts e testes do sentinela. O fixture de eval tem defeitos plantados de propósito.
+line-length = 130
+extend-exclude = ["evals/fixture-api"]
+
+[lint]
+select = ["E", "F", "W", "B"]
