@@ -18,7 +18,10 @@ Antes de abrir PR, antes de merge, ou quando a pessoa pedir revisão das altera�
    - Contrato OpenAPI versionado mudou: `python3 $S/check-openapi-diff.py <contrato> [base]`. Cada QUEBRA é bloqueante (com os consumidores afetados, se houver `api-consumers.yaml`).
    - Mudou import entre camadas ou criou módulo num projeto com camadas: `bash $S/check-imports.sh <pastas>`. Saída 1 é bloqueante.
    - Testes afetados pelo diff: rode só eles, com saída resumida. Nunca rode nada que acesse banco.
-3. **Avalie nesta ordem:**
+3. **Avalie de cima para baixo** (arquitetura e engenharia antes de código):
+   - **Arquitetura**: a mudança respeita camadas e fronteiras? Mexe em contrato (API, eventos) ou no modelo de dados de forma compatível? Cria acoplamento novo, estado compartilhado entre réplicas ou dependência síncrona em cadeia?
+   - **Engenharia**: os testes provam o comportamento novo? Há migração ou deploy que precise de rollback ou expand/contract? Observabilidade do caminho novo? A solução é a mais simples que resolve?
+   - **Código**, depois:
    - Correção da regra de negócio e casos de borda (nulo, vazio, limite, duplicidade).
    - Tratamento de erro, timeouts em chamadas externas e liberação de recursos.
    - Concorrência, estado compartilhado e efeitos colaterais inesperados.
@@ -28,7 +31,7 @@ Antes de abrir PR, antes de merge, ou quando a pessoa pedir revisão das altera�
    - **Bloqueante** (CRITICAL/HIGH do sentinela): bug real, perda de dados, falha de segurança, quebra de contrato ou de camadas.
    - **Risco em produção** (MEDIUM): funciona agora, mas falha sob carga, latência ou dado inesperado; diga a condição.
    - **Sugestão opcional** (LOW): legibilidade ou simplicidade sem impacto funcional.
-5. Cada apontamento: `arquivo:linha`, o problema, o porquê e a correção sugerida. Antes de apontar, confira se o problema já é tratado em outra camada (middleware, decorator, validação no schema). Sem problema bloqueante, diga isso claramente.
+5. Problema de código repetido no diff com a mesma causa vira um apontamento só, no nível da causa. Apresente os apontamentos de arquitetura e engenharia antes dos de código. Cada apontamento: `arquivo:linha`, o problema, o porquê e a correção sugerida. Antes de apontar, confira se o problema já é tratado em outra camada (middleware, decorator, validação no schema). Sem problema bloqueante, diga isso claramente.
 6. Feche com o veredito: **pode abrir/mergear**, **pode com ressalvas** (lista curta) ou **não pode** (bloqueantes). Não corrija nada sem a pessoa pedir.
 
 ## Regras do sentinela que valem aqui

@@ -1,0 +1,30 @@
+# Hooks do sentinela para o pre-commit (https://pre-commit.com). Rodam sem IA e sem rede.
+# No projeto, em .pre-commit-config.yaml:
+#   - repo: https://github.com/leozxinho/agent-sentinela
+#     rev: v2.5.0
+#     hooks:
+#       - id: sentinela-segredos
+#       - id: sentinela-varrer
+#       - id: sentinela-workflows
+- id: sentinela-segredos
+  name: "sentinela: segredos versionados"
+  entry: skills/sentinela/scripts/check-secrets.py
+  language: script
+  pass_filenames: true
+- id: sentinela-varrer
+  name: "sentinela: padrões dos catálogos (reprova em HIGH)"
+  entry: skills/sentinela/scripts/varrer.py --falhar-em HIGH
+  language: script
+  pass_filenames: true
+- id: sentinela-workflows
+  name: "sentinela: segurança do GitHub Actions (requer PyYAML)"
+  entry: skills/sentinela/scripts/check-workflows.py
+  language: script
+  files: ^\.github/workflows/.*\.ya?ml$
+  pass_filenames: true
+- id: sentinela-aceitos
+  name: "sentinela: .sentinela/ignore.yml válido e sem entradas vencidas (requer PyYAML)"
+  entry: skills/sentinela/scripts/aceitos.py validar
+  language: script
+  files: ^\.sentinela/ignore\.yml$
+  pass_filenames: false

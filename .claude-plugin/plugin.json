@@ -1,6 +1,6 @@
 {
   "name": "sentinela",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Equipe de qualidade e desenvolvimento: auditoria completa ou incremental (--diff) com nota, pipeline de features com gates (--dev) e bloqueio de acesso a banco durante a execução.",
   "author": { "name": "sentinela" },
   "keywords": ["auditoria", "seguranca", "clean-architecture", "tdd", "qualidade"]

@@ -1,0 +1,654 @@
+{
+ "versao": 1,
+ "padroes": [
+  {
+   "ids": [
+    "eng-001"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "except\\b[^:\\n]*:\\s*(pass|\\.\\.\\.)\\s*(#.*)?$",
+   "exemplo": "    except Exception: pass",
+   "nao": "    except ValueError: return None",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "eng-001"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "catch\\s*(\\([^)]*\\))?\\s*\\{\\s*\\}|\\.catch\\(\\s*\\(\\s*\\w*\\s*\\)\\s*=>\\s*\\{\\s*\\}\\s*\\)",
+   "exemplo": "} catch (e) {}",
+   "nao": "} catch (e) { log(e); throw e }",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "eng-006"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "def \\w+\\([^)]*=\\s*(\\[\\]|\\{\\}|set\\(\\)|dict\\(\\)|list\\(\\))\\s*[,)]",
+   "exemplo": "def add(x, itens=[]):",
+   "nao": "def add(x, itens=None):",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "eng-009"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "datetime\\.(utcnow\\(\\s*\\)|now\\(\\s*\\)(?!\\.astimezone\\())",
+   "exemplo": "agora = datetime.now()",
+   "nao": "agora = datetime.now(timezone.utc)",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "eng-018",
+    "back-013"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "\\b(execute|raw|executemany|text)\\(\\s*f[\\\"']|\\.(execute|raw)\\([^)]*[\\\"']\\s*%\\s*\\(?\\w|[\\\"']\\s*(SELECT|INSERT|UPDATE|DELETE)\\b[^\\\"']*[\\\"']\\s*\\+",
+   "flags": "i",
+   "exemplo": "db.execute(text(f\"SELECT * FROM cameras WHERE nome = '{nome}'\"))",
+   "nao": "cur.execute(\"SELECT * FROM u WHERE id=%s\", (uid,))",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "eng-018",
+    "back-013"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "\\.(query|raw|execute|\\$queryRawUnsafe|\\$executeRawUnsafe)\\(\\s*`[^`]*\\$\\{|[\\\"'`]\\s*(SELECT|INSERT|UPDATE|DELETE)\\b[^\\\"'`]*[\\\"'`]\\s*\\+",
+   "flags": "i",
+   "exemplo": "db.query(`SELECT * FROM u WHERE id=${id}`)",
+   "nao": "db.query('SELECT * FROM u WHERE id=$1', [id])",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "eng-018",
+    "back-016"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "shell\\s*=\\s*True|\\bos\\.(system|popen)\\(",
+   "exemplo": "subprocess.run(cmd, shell=True)",
+   "nao": "subprocess.run([\"ls\", pasta])",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "back-016"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "\\b(child_process\\.)?exec(Sync)?\\(\\s*(`[^`]*\\$\\{|[\\\"'][^\\\"']*[\\\"']\\s*\\+)",
+   "exemplo": "exec(`convert ${arquivo} out.png`)",
+   "nao": "execFile('convert', [arquivo, 'out.png'])",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "eng-023",
+    "back-033"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "\\brequests\\.(get|post|put|patch|delete|head|request)\\((?![^)]*timeout)[^)]*\\)",
+   "exemplo": "r = requests.get(url, headers=h)",
+   "nao": "r = requests.get(url, timeout=10)",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "back-005"
+   ],
+   "arquivos": [
+    "*.py",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "hashlib\\.(md5|sha1)\\(|createHash\\(\\s*[\\\"'](md5|sha1)[\\\"']",
+   "exemplo": "h = hashlib.md5(senha.encode())",
+   "nao": "h = bcrypt.hashpw(senha, bcrypt.gensalt())",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "back-014"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "\\bpickle\\.loads?\\(|\\byaml\\.load\\((?![^)]*SafeLoader)|\\b(eval|exec)\\(\\s*(request|req|data|body|payload|input)\\b",
+   "exemplo": "obj = pickle.loads(request.data)",
+   "nao": "obj = json.loads(request.data)",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "back-014"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "\\beval\\(|new Function\\(",
+   "exemplo": "const r = eval(req.body.expr)",
+   "nao": "const r = JSON.parse(req.body)",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "back-018"
+   ],
+   "arquivos": [
+    "*.py",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte",
+    "*.yml",
+    "*.yaml"
+   ],
+   "regex": "allow_origins\\s*=\\s*\\[\\s*[\\\"']\\*[\\\"']|origin\\s*:\\s*[\\\"']\\*[\\\"']|Access-Control-Allow-Origin[\\\"']?\\s*[,:]\\s*[\\\"']\\*|CORS_ALLOW_ALL_ORIGINS\\s*=\\s*True",
+   "exemplo": "app.add_middleware(CORSMiddleware, allow_origins=[\"*\"], allow_credentials=True)",
+   "nao": "allow_origins=[\"https://app.exemplo.com\"]",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "back-021"
+   ],
+   "arquivos": [
+    "*.py",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "[\\\"'`][^\\\"'`\\s]*[?&](token|password|senha|api_?key|secret)=",
+   "flags": "i",
+   "exemplo": "url = f\"{base}/dados?token={tok}\"",
+   "nao": "headers = {\"Authorization\": f\"Bearer {tok}\"}",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "back-022"
+   ],
+   "arquivos": [
+    "*.py"
+   ],
+   "regex": "^\\s*DEBUG\\s*=\\s*True\\b|\\.run\\([^)]*debug\\s*=\\s*True",
+   "exemplo": "app.run(host=\"0.0.0.0\", debug=True)",
+   "nao": "app.run(debug=os.getenv(\"DEBUG\") == \"1\")",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-001"
+   ],
+   "arquivos": [
+    "*.html",
+    "*.htm",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "dangerouslySetInnerHTML|\\bv-html=|\\.innerHTML\\s*=(?!=)|\\{@html\\s",
+   "exemplo": "<div dangerouslySetInnerHTML={{ __html: bio }} />",
+   "nao": "<div>{bio}</div>",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-003"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "localStorage\\.setItem\\(\\s*[\\\"'`][^\\\"'`]*(token|jwt|auth|session)",
+   "flags": "i",
+   "exemplo": "localStorage.setItem('access_token', t)",
+   "nao": "localStorage.setItem('tema', 'escuro')",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-014"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "key=\\{\\s*(i|idx|index)\\s*\\}|key=\\{\\s*Math\\.random",
+   "exemplo": "{itens.map((it, i) => <Li key={i} />)}",
+   "nao": "{itens.map(it => <Li key={it.id} />)}",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-021"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "import\\s+_\\s+from\\s+[\\\"']lodash[\\\"']|from\\s+[\\\"']moment[\\\"']|require\\(\\s*[\\\"'](lodash|moment)[\\\"']\\s*\\)",
+   "exemplo": "import _ from 'lodash'",
+   "nao": "import debounce from 'lodash/debounce'",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-028"
+   ],
+   "arquivos": [
+    "*.html",
+    "*.htm"
+   ],
+   "regex": "<script\\b(?![^>]*\\b(async|defer)\\b)(?![^>]*type=[\\\"']module)[^>]*\\bsrc=",
+   "flags": "i",
+   "exemplo": "<script src=\"https://cdn.exemplo.com/x.js\"></script>",
+   "nao": "<script defer src=\"/app.js\"></script>",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-032"
+   ],
+   "arquivos": [
+    "*.html",
+    "*.htm",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "<img\\b(?![^>]*\\balt=)[^>]*/?>",
+   "exemplo": "<img src={foto} />",
+   "nao": "<img src={foto} alt=\"Foto do perfil\" />",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-046"
+   ],
+   "arquivos": [
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "^\\s*(console\\.log\\(|debugger;)",
+   "exemplo": "  console.log(usuario)",
+   "nao": "  logger.info('ok')",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "front-034",
+    "ux-037"
+   ],
+   "arquivos": [
+    "*.css",
+    "*.scss",
+    "*.sass",
+    "*.less",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte",
+    "*.html"
+   ],
+   "regex": "outline\\s*:\\s*(none|0)\\b",
+   "exemplo": "button:focus { outline: none; }",
+   "nao": "button:focus-visible { outline: 2px solid var(--foco); }",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ux-036"
+   ],
+   "arquivos": [
+    "*.html",
+    "*.htm",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "user-scalable\\s*=\\s*(no|0)|maximum-scale\\s*=\\s*1(\\.0)?\\b",
+   "exemplo": "<meta name=\"viewport\" content=\"width=device-width, user-scalable=no\">",
+   "nao": "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ux-014"
+   ],
+   "arquivos": [
+    "*.html",
+    "*.htm",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "regex": "<input\\b(?![^>]*(aria-label|aria-labelledby|\\bid=))[^>]*placeholder=",
+   "exemplo": "<input placeholder=\"E-mail\" />",
+   "nao": "<input id=\"email\" placeholder=\"nome@exemplo.com\" />",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-001"
+   ],
+   "arquivos": [
+    "Dockerfile",
+    "*.Dockerfile",
+    "Dockerfile.*",
+    "*.dockerfile"
+   ],
+   "regex": "^\\s*FROM\\s+(--platform=\\S+\\s+)?\\S+:latest\\b",
+   "flags": "i",
+   "exemplo": "FROM node:latest",
+   "nao": "FROM node:22.11-slim",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-005"
+   ],
+   "arquivos": [
+    "Dockerfile",
+    "*.Dockerfile",
+    "Dockerfile.*",
+    "*.dockerfile"
+   ],
+   "regex": "^\\s*(ARG|ENV)\\s+\\w*(PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY)\\w*",
+   "flags": "i",
+   "exemplo": "ENV DB_PASSWORD=senha123",
+   "nao": "ENV NODE_ENV=production",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-008"
+   ],
+   "arquivos": [
+    "Dockerfile",
+    "*.Dockerfile",
+    "Dockerfile.*",
+    "*.dockerfile"
+   ],
+   "regex": "^\\s*(CMD|ENTRYPOINT)\\s+[^\\[\\s]",
+   "exemplo": "CMD npm start",
+   "nao": "CMD [\"node\", \"server.js\"]",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-010"
+   ],
+   "arquivos": [
+    "docker-compose*.yml",
+    "docker-compose*.yaml",
+    "compose*.yml",
+    "compose*.yaml"
+   ],
+   "regex": "^\\s*-\\s*[\\\"']?(0\\.0\\.0\\.0:)?(5432|3306|6379|27017|9200|1433|5672|11211):\\d+",
+   "exemplo": "      - \"5432:5432\"",
+   "nao": "      - \"127.0.0.1:5432:5432\"",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-016"
+   ],
+   "arquivos": [
+    ".github/workflows/*.yml",
+    ".github/workflows/*.yaml"
+   ],
+   "regex": "\\becho\\b[^\\n]*\\$\\{\\{\\s*secrets\\.|^\\s*set\\s+-x\\b",
+   "exemplo": "        run: echo \"token ${{ secrets.TOKEN }}\"",
+   "nao": "        run: ./deploy.sh",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-032"
+   ],
+   "arquivos": [
+    "*.sh",
+    "Dockerfile",
+    "Dockerfile.*",
+    "*.yml",
+    "*.yaml",
+    "Makefile"
+   ],
+   "regex": "\\b(curl|wget)\\b[^|\\n]*\\|\\s*(sudo\\s+)?(ba|z|da)?sh\\b",
+   "exemplo": "RUN curl -fsSL https://exemplo.com/install.sh | bash",
+   "nao": "RUN curl -fsSLo install.sh https://exemplo.com/install.sh",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-034"
+   ],
+   "arquivos": [
+    "*.tf"
+   ],
+   "regex": "acl\\s*=\\s*\\\"public-read(-write)?\\\"|publicly_accessible\\s*=\\s*true",
+   "exemplo": "  acl = \"public-read\"",
+   "nao": "  acl = \"private\"",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-035"
+   ],
+   "arquivos": [
+    "*.tf"
+   ],
+   "regex": "cidr_blocks\\s*=\\s*\\[\\s*\\\"0\\.0\\.0\\.0/0\\\"",
+   "exemplo": "  cidr_blocks = [\"0.0.0.0/0\"]",
+   "nao": "  cidr_blocks = [\"10.0.0.0/16\"]",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-036"
+   ],
+   "arquivos": [
+    "*.tf"
+   ],
+   "regex": "\\b(storage_)?encrypted\\s*=\\s*false",
+   "exemplo": "  storage_encrypted = false",
+   "nao": "  storage_encrypted = true",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-042"
+   ],
+   "arquivos": [
+    "*.yml",
+    "*.yaml"
+   ],
+   "regex": "\\bprivileged:\\s*true|allowPrivilegeEscalation:\\s*true|runAsNonRoot:\\s*false",
+   "exemplo": "        privileged: true",
+   "nao": "        runAsNonRoot: true",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "ops-043"
+   ],
+   "arquivos": [
+    "*.yml",
+    "*.yaml"
+   ],
+   "regex": "^\\s*-?\\s*image:\\s*[\\\"']?[^\\s\\\"']+:latest\\b",
+   "exemplo": "          image: minha-api:latest",
+   "nao": "          image: minha-api:1.4.2",
+   "escopo": "codigo"
+  },
+  {
+   "ids": [
+    "qa-020",
+    "eng-029"
+   ],
+   "arquivos": [
+    "*.py",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "escopo": "testes",
+   "regex": "\\btime\\.sleep\\(|\\bawait\\s+sleep\\(|\\bsetTimeout\\(\\s*\\w+\\s*,\\s*\\d{3,}",
+   "exemplo": "    time.sleep(2)",
+   "nao": "    clock.advance(2)"
+  },
+  {
+   "ids": [
+    "qa-029"
+   ],
+   "arquivos": [
+    "*.py",
+    "*.js",
+    "*.jsx",
+    "*.ts",
+    "*.tsx",
+    "*.mjs",
+    "*.cjs",
+    "*.vue",
+    "*.svelte"
+   ],
+   "escopo": "testes",
+   "regex": "@pytest\\.mark\\.skip\\b(?!\\(\\s*reason)|@unittest\\.skip\\b|\\b(it|describe|test)\\.(skip|only)\\(|\\bx(it|describe)\\(|\\bf(it|describe)\\(",
+   "exemplo": "it.only('cria usuário', async () => {",
+   "nao": "it('cria usuário', async () => {"
+  },
+  {
+   "ids": [
+    "qa-046"
+   ],
+   "arquivos": [
+    ".github/workflows/*.yml",
+    ".github/workflows/*.yaml"
+   ],
+   "regex": "continue-on-error:\\s*true|\\|\\|\\s*true\\b",
+   "exemplo": "        run: pytest || true",
+   "nao": "        run: pytest",
+   "escopo": "codigo"
+  }
+ ]
+}

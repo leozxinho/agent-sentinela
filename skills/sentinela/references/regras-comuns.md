@@ -34,6 +34,7 @@ Leia o arquivo, se existir, antes de reportar. Formato:
 - area: Segurança                  # área do relatório
   arquivo: app/routes/cameras.py   # caminho (glob permitido)
   regra: "IDOR em GET /cameras/{id}"  # título curto do achado
+  id: back-002                     # opcional: id do catálogo; com ele os scripts (varrer.py) também respeitam o aceite
   motivo: "tenant filtrado pelo middleware TenantScope"
   aceito_por: "nome de quem aceitou"
   expira: 2027-03-01               # obrigatório; depois disso o achado volta
@@ -41,6 +42,7 @@ Leia o arquivo, se existir, antes de reportar. Formato:
 - Achado que casa com uma entrada válida (mesma área, arquivo casando com o glob, mesmo problema): não entra na tabela; só na contagem "ignorados".
 - Entrada vencida, sem `motivo` ou sem `expira`: o achado volta ao relatório com a nota "aceite vencido/inválido".
 - CRITICAL nunca é ignorado: mostre-o sempre, marcado "aceito pelo usuário".
+- `id` sem `area`/`regra` também vale (aceite só para o id naquele caminho; curinga permitido, ex.: `ops-*`). `python3 $S/aceitos.py validar` confere o arquivo.
 - Não crie nem edite o `ignore.yml` sozinho; sugira a entrada para o usuário quando ele disser que um achado é aceito.
 
 ## Histórico: `.sentinela/auditorias/`
@@ -54,10 +56,12 @@ commit: abc1234       # git rev-parse --short HEAD
 papeis: [backend, qa]  # áreas escolhidas (papeis.py)
 nota_geral: 7.5
 notas: {regressao: 8, bugs: 7, seguranca: 6, api: 7, testes: 5, performance: 8, observabilidade: 6, simplicidade: 8, arquitetura: 7, frontend: null, seo: null, ux: null, devops: null}
-achados: {critical: 0, high: 2, medium: 5, low: 3, ignorados: 1}
+achados: {critical: 0, high: 2, medium: 5, low: 3, aceitos: 1, descartados: 4}
+niveis: {arquitetura: 2, engenharia: 3, codigo: 5}
 ---
 ```
-Antes de salvar, leia só o cabeçalho (até o segundo `---`) do relatório anterior **do mesmo modo** e mostre a evolução no resumo executivo: `Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`. Sem relatório anterior: "primeira auditoria". Não compare diff com completo. Áreas escolhidas diferentes: compare só as notas das áreas em comum e diga que a nota geral não é comparável.
+Junto, grave `.sentinela/auditorias/AAAA-MM-DD-HHMM.achados.json`: lista de `{"id", "sev", "nivel", "arquivo", "linha", "mensagem"}` (`nivel`: arquitetura, engenharia ou codigo) com os achados confirmados (id do catálogo; achado fora do catálogo usa `<área>-extra`). Serve para `sarif.py` (code scanning) e para a evolução por verificação. Nunca coloque valor de segredo na mensagem.
+Antes de salvar, leia só o cabeçalho (até o segundo `---`) do relatório anterior **do mesmo modo** e mostre a evolução no resumo executivo: `Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`. Sem relatório anterior: "primeira auditoria". Não compare diff com completo. Áreas escolhidas diferentes: compare só as notas das áreas em comum e diga que a nota geral não é comparável. Com o `.achados.json` anterior, liste também os ids **resolvidos** (sumiram) e **recorrentes** (aparecem de novo), no máximo 5 de cada.
 
 ## Aprendizados: `.sentinela/aprendizados.md`
 Regras do projeto aprendidas com o usuário, lidas no início de toda execução (Etapa 0 da auditoria, Etapa 1 do `--dev`).
@@ -78,6 +82,9 @@ Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer s
 - `estado.py`: máquina de estados e trilha do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status). Saída 0 ok, 1 recusado, 2 uso inválido.
 - `check-openapi-diff.py <contrato> [base] [--base-arquivo arq] [--json]`: quebra de contrato contra a base (merge-base, via git worktree) ou contra outro arquivo. Usa o `oasdiff` se instalado; senão, comparação interna. Lê `api-consumers.yaml` (lista de `rota` + `consumidores`) para dizer quem quebra. `--rota "<MÉTODO /path>"` filtra por rota. Saída 0 sem quebra, 1 quebra, 2 erro.
 - `papeis.py menu|lista|resolver|salvar|salvo|verificacoes`: áreas escolhidas pelo usuário (`references/papeis.json`) resolvidas em etapas, skills, scripts e catálogo de verificações (`references/verificacoes/<área>.md`, 50 por área).
+- `varrer.py [--papeis X|--todos] [--diff [base]] [--json|--sarif ARQ] [--falhar-em SEV]`: aplica os padrões automáticos dos catálogos (`verificacoes/padroes.json` + `.sentinela/verificacoes/padroes.json` do projeto) e lista candidatos com arquivo:linha.
+- `aceitos.py validar|listar`: confere `.sentinela/ignore.yml` (motivo, expira, id ou area + regra).
+- `sarif.py <achados.json> [-o saida.sarif]`: converte achados em SARIF 2.1.0.
 - `check-design-tokens.py [pastas] [--max N]`: cores e medidas soltas fora dos tokens do design system.
 - `check-i18n.py <locales> [--base pt-BR] [--codigo src]`: chaves de tradução faltando entre idiomas ou usadas no código sem tradução.
 - `check-workflows.py [.github/workflows]`: segurança do GitHub Actions (pull_request_target, injeção de script, permissões, actions sem SHA).

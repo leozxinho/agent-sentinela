@@ -22,6 +22,7 @@ from pathlib import Path
 
 DADOS = Path(__file__).resolve().parent.parent / "references" / "papeis.json"
 SALVO = Path(".sentinela") / "papeis.json"
+PROJETO = Path(".sentinela") / "verificacoes"  # catálogo extra do projeto: <papel>.md, ids próprios (ex.: proj-001)
 
 
 def carregar():
@@ -75,6 +76,10 @@ def resolver(d, ids):
     for pid in ids:
         arq = DADOS.parent / d["papeis"][pid]["verificacoes"]
         catalogos.append({"papel": pid, "arquivo": str(arq), "total": len(verificacoes(arq))})
+        do_projeto = PROJETO / f"{pid}.md"
+        if do_projeto.is_file():
+            catalogos.append({"papel": pid, "arquivo": str(do_projeto), "total": len(verificacoes(do_projeto)),
+                              "projeto": True})
     for e in etapas_info:
         if e["skill"] not in skills:
             skills.append(e["skill"])

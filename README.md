@@ -12,6 +12,8 @@ Ele faz três coisas:
 2. **Desenvolve features com segurança** (`/sentinela --dev`). Conduz a feature por um pipeline com gates: diagnóstico, desafio da ideia, contrato de API, modelagem com testes que falham primeiro, implementação e validação final. Quem decide se pode avançar é um script (`estado.py`), não o modelo: sem gate aprovado e sem a sua aprovação, a etapa não muda, e o código do projeto não pode ser escrito antes da hora.
 3. **Trabalha em dupla com você** (steering e mentorias). Em toda sessão, assume a persona de um engenheiro sênior que trata você pelo nome. Ajuda a depurar sem entregar a resposta pronta (`debug-socratico`), revisa o diff antes do PR (`pr-review`), verifica o impacto de mudanças em funções, rotas e contratos (`verificar-impacto`) e registra o que você aprendeu (`caderno-evolucao`).
 
+**Arquitetura e engenharia antes de código.** A auditoria começa pela estrutura (camadas, fronteiras, contratos, dados, escala), passa pela engenharia (testes, entrega, operação) e só depois desce ao código. Problemas repetidos viram um achado na causa (ex.: "falta autorização central") e não dez achados de linha; o relatório separa "Arquitetura e engenharia" de "Código", e a nota geral dá peso dobrado a arquitetura, simplicidade, testes e observabilidade. A exceção é falha explorável no código (SQL injection, segredo exposto), que vai direto para o topo.
+
 **O que o diferencia de pedir "revise meu código" ao assistente:**
 - **Evidência, não opinião:** todo achado aponta arquivo, linha e o caminho até a falha; o que não pôde ser verificado aparece como "não validado".
 - **Travas que o modelo não consegue ignorar:** hooks bloqueiam acesso a banco, escrita de código fora da etapa e aprovações sem resposta sua.
@@ -57,7 +59,26 @@ Ao rodar `/sentinela`, aparece um seletor com seleção múltipla (no Kiro, uma 
 - A última seleção fica em `.sentinela/papeis.json` e é usada quando não dá para perguntar (CI com `claude -p`, subagente). O exemplo de CI usa `--todos`.
 - A etapa 0 (contextualização) entra sempre; uma etapa da área escolhida que não se aplica ao projeto continua sendo pulada com motivo.
 - Cada área traz um **catálogo de 50 verificações** (`skills/sentinela/references/verificacoes/<área>.md`, 350 no total), cada uma com id, tema, severidade padrão e como detectar. O relatório cita o id do item (`back-002`, `ux-015`, `ops-014`) e mostra, por área, quantas se aplicaram e quantas tiveram achado. Para ver um catálogo: `python3 skills/sentinela/scripts/papeis.py verificacoes devops --sev HIGH`.
+- **Varredura automática**: 39 padrões dos catálogos (`references/verificacoes/padroes.json`) rodam por script antes da análise do modelo: `python3 skills/sentinela/scripts/varrer.py --papeis backend --diff main`. O agente confirma cada candidato lendo o código.
+- **Catálogo do projeto**: regras do time em `.sentinela/verificacoes/<área>.md` (mesma tabela, ids próprios como `proj-001`) e padrões em `.sentinela/verificacoes/padroes.json` (mesmo formato do padrão: `ids`, `arquivos`, `regex`, `escopo`).
 - Para mudar o que cada área inclui, edite `skills/sentinela/references/papeis.json` e os catálogos (os testes conferem se as skills e os scripts citados existem e se cada área tem pelo menos 50 verificações com ids únicos).
+
+## Sem IA: pre-commit e CI
+
+Os scripts rodam sozinhos, sem modelo e sem rede, para uma barreira barata em todo commit e PR:
+
+- **pre-commit**: o repositório publica hooks em `.pre-commit-hooks.yaml` (`sentinela-segredos`, `sentinela-varrer`, `sentinela-workflows`, `sentinela-aceitos`). No projeto:
+  ```yaml
+  # .pre-commit-config.yaml
+  repos:
+    - repo: https://github.com/leozxinho/agent-sentinela
+      rev: v2.5.0
+      hooks:
+        - id: sentinela-segredos
+        - id: sentinela-varrer
+  ```
+- **CI**: `examples/ci-sem-ia.yml` roda a varredura nos arquivos alterados do PR, envia o SARIF para o code scanning do GitHub e checa segredos, workflows e aceites.
+- Falso positivo ou risco aceito: registre em `.sentinela/ignore.yml` com `id`, `arquivo`, `motivo` e `expira` (formato em `skills/sentinela/references/regras-comuns.md`).
 
 ## Instalação (plugin, recomendado)
 
@@ -138,8 +159,9 @@ Mentorias sob demanda, roteadas pelo steering:
 | `atual`, `turno-usuario` | Feature do `--dev` em andamento e hora da última resposta do usuário | não (`.gitignore`) |
 | `audit.jsonl` | Trilha só de acréscimo: gates, aprovações, avanços, bloqueios de banco e de escrita, auditorias | opcional |
 | `papeis.json` | Última seleção de áreas do `/sentinela` (usada em CI e subagente) | sim, se o time usa as mesmas áreas |
+| `verificacoes/` | Catálogo e padrões próprios do projeto, somados aos do sentinela | sim |
 | `aprendizados.md` | Regras do projeto aprendidas com correções do usuário, lidas no início de cada execução | sim |
-| `ignore.yml` | Achados aceitos, com motivo e data de expiração | sim |
+| `ignore.yml` | Achados aceitos, com motivo e data de expiração; com `id` do catálogo, vale também para `varrer.py` e a CI (CRITICAL nunca é aceito) | sim (revise no PR) |
 | `auditorias/*.md` | Histórico de relatórios com notas no cabeçalho | opcional |
 | `<feature>/` | Artefatos do `--dev` (`estado.json`, `estado.md`, `spec.md`, `openapi.yaml`, `testes.md`) | opcional |
 | `imports-proibidos.txt` / `imports-permitidos.txt` | Ajustes do gate de imports | sim |
@@ -156,6 +178,9 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
 | `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
 | `papeis.py menu\|lista\|resolver\|salvar\|salvo\|verificacoes` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts, validações do `--dev` e catálogo de verificações. `menu` gera as perguntas do seletor |
+| `varrer.py [--papeis X\|--todos] [--diff [base]] [--json\|--sarif ARQ] [--falhar-em SEV]` | Padrões automáticos dos catálogos: candidatos com `arquivo:linha`, respeitando aceites. Reprova em HIGH por padrão |
+| `aceitos.py validar\|listar` | Confere `.sentinela/ignore.yml`: motivo e expiração obrigatórios, entradas vencidas (requer PyYAML) |
+| `sarif.py <achados.json> [-o ARQ]` | Converte achados em SARIF 2.1.0 (code scanning do GitHub) |
 | `check-design-tokens.py [pastas] [--max N]` | Cores e medidas soltas fora dos tokens do design system (Frontend, UI/UX) |
 | `check-i18n.py <locales> [--base] [--codigo]` | Chaves de tradução faltando entre idiomas ou usadas no código sem tradução |
 | `check-workflows.py [pasta]` | Segurança do GitHub Actions: `pull_request_target` com código do PR, injeção em `run:`, permissões, actions sem SHA (requer PyYAML) |

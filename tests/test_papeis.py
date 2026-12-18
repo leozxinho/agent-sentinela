@@ -123,3 +123,11 @@ def test_cli_verificacoes_filtra_por_severidade():
     linhas = [li for li in r.stdout.splitlines() if li.startswith("ops-")]
     assert linhas and all("[CRITICAL]" in li for li in linhas)
     assert rodar("papeis.py", "verificacoes", "devops", "--sev", "xyz").returncode == 2
+
+
+def test_ordem_de_execucao_do_agente_cobre_todas_as_etapas_com_estrutura_primeiro():
+    agente = (REPO / "agents" / "sentinela.md").read_text()
+    m = re.search(r"\*\*ordem de execução\*\* é: \*\*([\d →]+)\*\*", agente)
+    ordem = [int(n) for n in m.group(1).split("→")]
+    assert sorted(ordem) == sorted(int(n) for n in DADOS["etapas"])
+    assert ordem[:3] == [0, 9, 8], "arquitetura e simplicidade vêm logo após a contextualização"

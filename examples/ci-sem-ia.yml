@@ -1,0 +1,49 @@
+# Checagens determinísticas do sentinela na CI, sem IA e sem custo de API.
+# Copie para .github/workflows/sentinela-scripts.yml. Os achados aparecem na aba Security > Code scanning
+# e como anotações no PR. Combine com examples/github-actions.yml (auditoria com IA) se quiser os dois.
+name: sentinela (scripts)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write   # para enviar o SARIF
+
+concurrency:
+  group: sentinela-scripts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: leozxinho/agent-sentinela
+          ref: v2.5.0            # fixe numa tag ou SHA
+          path: .sentinela-plugin
+      - run: python -m pip install -q pyyaml
+      - name: Padrões dos catálogos (só arquivos alterados)
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          S=.sentinela-plugin/skills/sentinela/scripts
+          python3 "$S/varrer.py" --todos --diff "$BASE" --sarif sentinela.sarif --falhar-em HIGH
+      - name: Enviar SARIF
+        if: always() && hashFiles('sentinela.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: sentinela.sarif
+          category: sentinela
+      - name: Segredos, workflows e aceites
+        if: always()
+        run: |
+          S=.sentinela-plugin/skills/sentinela/scripts
+          python3 "$S/check-secrets.py"
+          if [ -d .github/workflows ]; then python3 "$S/check-workflows.py"; fi
+          if [ -f .sentinela/ignore.yml ]; then python3 "$S/aceitos.py" validar; fi

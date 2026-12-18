@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.5.0
+
+- **Arquitetura e engenharia antes de código**: todo achado tem nível (arquitetura, engenharia, código); ordem de execução 0 → 9 → 8 → 4 → 7 → 5 → 13 → 1 → 2 → 3 → 6 → 10 → 12 → 11; sintomas repetidos viram um achado na causa; relatório com "2a. Arquitetura e engenharia" antes de "2b. Código", visão estrutural sempre no resumo e peso dobrado para arquitetura, simplicidade, testes e observabilidade na nota geral. Exceção: falha de código explorável continua no topo. `pr-review` e o steering seguem a mesma ordem.
+- `varrer.py`: 39 padrões automáticos dos catálogos (`verificacoes/padroes.json`, cada um com exemplo positivo e negativo testados) geram candidatos com `arquivo:linha` antes da análise do modelo; filtra por áreas, `--diff`, severidade; reprova em HIGH por padrão.
+- `.sentinela/ignore.yml` aceita `id` do catálogo: com ele, os scripts e a CI também respeitam o aceite (CRITICAL continua reprovando). `aceitos.py validar|listar` confere o arquivo.
+- SARIF 2.1.0: `varrer.py --sarif` e `sarif.py` (achados confirmados do agente, gravados em `.sentinela/auditorias/<data>.achados.json`).
+- Sem IA: hooks de pre-commit (`.pre-commit-hooks.yaml`) e `examples/ci-sem-ia.yml` com upload para o code scanning.
+- Catálogo e padrões próprios do projeto em `.sentinela/verificacoes/`.
+- Relatório: candidatos descartados contados, seção de aceitos e ids resolvidos/recorrentes entre auditorias.
+
 ## 2.4.0
 
 - Catálogo de **50 verificações por área** (350 no total) em `references/verificacoes/<área>.md`: id, tema, severidade padrão e como detectar. O agente percorre o catálogo das áreas escolhidas, cita o id em cada achado e resume por área quantas se aplicaram e quantas tiveram achado. `papeis.py verificacoes <áreas> [--sev]` lista os itens.

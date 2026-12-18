@@ -30,4 +30,5 @@ Scripts do sentinela (`$S`): `{{SCRIPTS}}`.
 ## 4. Regras que valem sempre
 - Nunca acesse banco de dados, nem de teste (`$S/../references/regras-comuns.md`).
 - Alerta só com evidência (`arquivo:linha`, saída de comando). O que não pôde ser validado: diga.
+- Arquitetura e engenharia antes de código: ao revisar, ensinar ou propor, comece por fronteiras, contratos, dados, testes e entrega; detalhe de linha vem depois.
 - Risco de quebrar consumidor externo ou contrato de API: mostre o impacto e espere a confirmação de `user_name` antes de remover ou renomear campos ou rotas.
