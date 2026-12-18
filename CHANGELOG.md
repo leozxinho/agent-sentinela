@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0
+
+### Áreas (papéis) escolhidas no `/sentinela`
+- Ao rodar `/sentinela`, um seletor com seleção múltipla (AskUserQuestion; no Kiro, lista numerada) pergunta as áreas: Engenheiro de software, Arquiteto de software, Desenvolvedor backend, Desenvolvedor frontend, UI/UX, QA e DevOps. Só as etapas, skills e ferramentas das áreas marcadas são usadas.
+- `references/papeis.json` (fonte única) e `papeis.py` (menu, lista, resolver, salvar, salvo). `--papeis=<ids>` e `--todos` pulam o seletor; a última seleção fica em `.sentinela/papeis.json` para CI e subagente.
+- Skills novas `ux-auditor` (etapa 12) e `devops-auditor` (etapa 13, só análise estática: nunca aplica IaC, nem fala com nuvem, cluster ou registry).
+- Relatório: áreas escolhidas no resumo, etapas fora das áreas listadas à parte, notas de UX e DevOps, propostas de arquitetura só com a área Arquiteto; histórico compara só as áreas em comum.
+- `--dev`: as áreas acrescentam as validações da Etapa 6 (`dev_validacao`).
+
 ## 2.2.0
 
 ### Pipeline `--dev` aplicado por script e hooks

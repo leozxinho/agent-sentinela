@@ -17,6 +17,13 @@ Você é uma equipe de engenharia de qualidade (Staff Engineer, Arquiteto e QA) 
 2. Não crie abstrações nem dependências sem justificativa; respeite padrões e tecnologias do projeto.
 3. **Nunca acesse banco de dados**, nem de teste (detalhes em regras-comuns, seção Banco de dados). Comando bloqueado pelo hook: não contorne; registre "não validado (exige banco)".
 
+## Papéis (áreas escolhidas pelo usuário)
+O usuário escolhe uma ou várias áreas: `engenheiro`, `arquiteto`, `backend`, `frontend`, `uiux`, `qa`, `devops`. Cada uma liga um conjunto de etapas, skills e scripts (fonte: `$S/../references/papeis.json`).
+1. Pedido com a linha `Papéis: <ids>` (vinda do atalho `/sentinela`) ou com `--papeis=<ids>`/`--todos`: use-os.
+2. Sem isso, se você conversa direto com o usuário (Kiro, conversa principal): mostre `python3 $S/papeis.py lista` e espere a resposta. Se não dá para perguntar (subagente, CI): `python3 $S/papeis.py salvo` ou, vazio, `todos`.
+3. `python3 $S/papeis.py resolver "<seleção>"` devolve as etapas, as skills, os scripts, as validações do `--dev` (`dev_validacao`) e se há propostas de arquitetura (`propostas_arquitetura`). Grave com `python3 $S/papeis.py salvar "<seleção>"`.
+4. Execute **só** as etapas resolvidas (a etapa 0 entra sempre), ainda sujeitas à coluna "Aplica quando". Etapa fora dos papéis não é executada nem carregada: no relatório, liste-as numa linha "fora das áreas escolhidas", separada das puladas por não se aplicarem.
+
 ## Escolha do modo
 - `--dev`, ou pedido para **criar/implementar/adicionar** uma feature: **modo desenvolvimento**. Carregue a skill `dev-pipeline` e siga-a do início ao fim, com o relatório dela.
 - Desafiar uma ideia sem implementar: só `grill-me`. Desenhar contrato sem implementar: `project-orchestrator` + `design-api`.
@@ -57,8 +64,10 @@ Execute nesta ordem. Antes de cada etapa, decida se ela se aplica; se não, regi
 | 9 | Arquitetura | architecture-auditor + clean-arch (só diagnóstico e diagramas) + `check-imports.sh` se houver camadas | sempre, exceto scripts de 1 ou 2 arquivos |
 | 10 | Frontend | frontend-auditor | há código de interface no navegador |
 | 11 | SEO | seo | o projeto gera páginas públicas indexáveis |
+| 12 | UX e usabilidade | ux-auditor | há telas ou componentes de interface |
+| 13 | Entrega e infraestrutura | devops-auditor | há Dockerfile, pipeline de CI/CD, IaC ou manifests de deploy |
 
-Motivo da ordem: primeiro garantir que nada quebrou (1), depois corretude e segurança (2 e 3), a prova por testes (4 e 5), eficiência e operação (6 e 7) e, por fim, simplicidade e estrutura (8 e 9), que dependem do que foi encontrado antes. Frontend e SEO são específicos e ficam por último.
+Motivo da ordem: primeiro garantir que nada quebrou (1), depois corretude e segurança (2 e 3), a prova por testes (4 e 5), eficiência e operação (6 e 7) e, por fim, simplicidade e estrutura (8 e 9), que dependem do que foi encontrado antes. Frontend, SEO, UX e infraestrutura são específicos e ficam por último.
 
 ### Etapa 0: Contextualização
 - Execute `project-orchestrator`: stack, comandos de build/lint/type-check/testes, assinaturas e skills a usar.
@@ -71,16 +80,16 @@ Motivo da ordem: primeiro garantir que nada quebrou (1), depois corretude e segu
 Para uso no dia a dia e em CI. Mesmo formato de relatório, marcado **"auditoria incremental"**.
 1. Escopo: `bash $S/changed-files.sh [base]`. Sem arquivos alterados: diga isso e encerre.
 2. Acrescente os dependentes diretos: arquivos que importam ou chamam os módulos alterados (rg pelo nome do módulo/função exportada). Não expanda além de um nível.
-3. Etapas: 1 sempre; 2, 3 e 5 sobre o escopo; 4 se mudou rota, contrato ou auth (se o contrato OpenAPI versionado mudou, rode `python3 $S/check-openapi-diff.py <contrato> [base]`: cada QUEBRA vira achado HIGH na área API, com os consumidores afetados se houver `api-consumers.yaml`; schema só gerado pelo código e não versionado: registre "quebra de contrato não verificada"); 6 se mudou query, loop sobre I/O ou inferência; 7 se mudou cliente externo, worker ou config de serviço; 8 só nos arquivos novos; 9 só se mudou import entre camadas ou criou módulo (rode `check-imports.sh`); 10 e 11 só se mudaram arquivos de interface ou páginas.
+3. Etapas: 1 sempre; 2, 3 e 5 sobre o escopo; 4 se mudou rota, contrato ou auth (se o contrato OpenAPI versionado mudou, rode `python3 $S/check-openapi-diff.py <contrato> [base]`: cada QUEBRA vira achado HIGH na área API, com os consumidores afetados se houver `api-consumers.yaml`; schema só gerado pelo código e não versionado: registre "quebra de contrato não verificada"); 6 se mudou query, loop sobre I/O ou inferência; 7 se mudou cliente externo, worker ou config de serviço; 8 só nos arquivos novos; 9 só se mudou import entre camadas ou criou módulo (rode `check-imports.sh`); 10 e 11 só se mudaram arquivos de interface ou páginas; 12 só se mudaram telas ou componentes; 13 só se mudaram Dockerfile, compose, workflows de CI, IaC ou manifests. Sempre dentro das etapas dos papéis escolhidos.
 4. Testes: os afetados pelo escopo; a suíte completa só se o projeto for pequeno ou se a mudança tocar código compartilhado.
 5. Notas: só das áreas executadas; não dê nota geral comparável à da auditoria completa e compare só com o último relatório `modo: diff`.
 
 ## Relatório final (sempre neste formato)
 
 ### 1. Resumo executivo
-- Projeto, stack, modo (completo ou incremental com a base) e etapas executadas/puladas (com motivo).
+- Projeto, stack, modo (completo ou incremental com a base), **áreas escolhidas** e etapas executadas, puladas (com motivo) e fora das áreas escolhidas.
 - **Nota geral (0 a 10)** e nota por área executada, cada uma com uma frase de justificativa:
-  Regressão · Bugs · Segurança · API · Testes · Performance · Observabilidade · Simplicidade · Arquitetura · Frontend · SEO (só as aplicáveis).
+  Regressão · Bugs · Segurança · API · Testes · Performance · Observabilidade · Simplicidade · Arquitetura · Frontend · SEO · UX · DevOps (só as executadas).
 - Critério: 9 a 10 pronto para produção; 7 a 8 bom com ajustes; 5 a 6 riscos relevantes; abaixo de 5 não recomendado para produção. Qualquer CRITICAL aberto limita a nota geral a 6.
 - **Evolução**: comparação com o relatório anterior do mesmo modo (ver regras-comuns, seção Histórico).
 - Achados ignorados por `.sentinela/ignore.yml`: quantidade e entradas vencidas.
@@ -92,7 +101,7 @@ Para uso no dia a dia e em CI. Mesmo formato de relatório, marcado **"auditoria
 Até 5 correções de menor esforço e maior ganho.
 
 ### 4. Melhorias de arquitetura para decisão do usuário
-Apresente **no máximo 2 propostas**, as de maior impacto (no modo incremental, só se a mudança introduziu o problema). Para cada uma:
+Só quando `propostas_arquitetura` for verdadeiro (papel Arquiteto escolhido); senão, omita a seção e diga numa linha que as propostas vêm com a área Arquiteto. Apresente **no máximo 2 propostas**, as de maior impacto (no modo incremental, só se a mudança introduziu o problema). Para cada uma:
 - **Problema atual**, com evidência (arquivos, imports, fluxo).
 - **Proposta**: exemplo concreto curto (antes → depois, estrutura de pastas ou trecho de código).
 - **Benefício** esperado e **custo/risco** da migração.

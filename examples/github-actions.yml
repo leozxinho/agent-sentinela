@@ -33,7 +33,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          claude -p "/sentinela:sentinela --diff origin/${{ github.base_ref }}" \
+          claude -p "/sentinela:sentinela --todos --diff origin/${{ github.base_ref }}" \
             --plugin-dir .sentinela-plugin \
             --allowedTools "Read,Grep,Glob,Bash,Write,Skill,Agent" \
             --output-format text > sentinela-relatorio.md

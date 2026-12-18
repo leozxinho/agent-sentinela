@@ -10,6 +10,9 @@ Feature: $ARGUMENTS
 
 Esta skill só controla **ordem, artefatos e gates**. As regras técnicas estão nas skills de cada etapa. Carregue o `SKILL.md` de cada skill **somente ao entrar na etapa** (`.claude/skills/<nome>/SKILL.md` do projeto, senão `~/.claude/skills/<nome>/SKILL.md`). Etapa pulada: não leia a skill.
 
+## Áreas (papéis)
+O pedido traz `Papéis: <ids>` (escolhidos no `/sentinela`; sem a linha, pergunte com `python3 $S/papeis.py lista`). Rode `python3 $S/papeis.py resolver "<ids>"` e registre as áreas no `estado.md`. Elas não mudam as etapas do perfil; elas acrescentam a validação da Etapa 6 (`dev_validacao`) e o que observar na Etapa 5 (ex.: Frontend/UI-UX: estados de tela e acessibilidade; DevOps: Dockerfile, CI e configuração por ambiente).
+
 ## Perfis
 Escolha o perfil pelo pedido (`--perfil=`); sem flag, proponha um na Etapa 1 e confirme com o usuário junto com o escopo. `--skip-grill` equivale a `--perfil=express`.
 
@@ -80,7 +83,8 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
   - nenhum achado CRITICAL ou HIGH de segurança aberto;
   - rotas implementadas conferem com `openapi.yaml` (métodos, status, schemas de erro); se o framework gera o schema (FastAPI, NestJS), exporte-o e rode `check-openapi.py` nele também;
   - **sem quebra de contrato não aceita**: `python3 $S/check-openapi-diff.py <contrato versionado> [base]` ou, com schema gerado, `python3 $S/check-openapi-diff.py <schema exportado agora> --base-arquivo .sentinela/<slug>/contrato-base.json`. Saída 1 só passa se cada rota com QUEBRA tiver `Quebra de contrato aceita` no `spec.md`; mostre os consumidores afetados (`api-consumers.yaml`);
-  - nenhum comando bloqueado pelo hook de banco foi contornado.
+  - nenhum comando bloqueado pelo hook de banco foi contornado;
+  - skills de `dev_validacao` das áreas escolhidas (ex.: `frontend-auditor`, `ux-auditor`, `devops-auditor`, `test-coverage-auditor`) rodadas sobre os arquivos da feature, sem CRITICAL ou HIGH aberto.
 
 ## Relatório final
 ```

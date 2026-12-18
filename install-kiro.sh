@@ -90,14 +90,15 @@ for nome in sorted(os.listdir(skills)):
 # 2. Atalho /sentinela para o Kiro (roda o agente na conversa atual)
 open(os.path.join(skills, "sentinela", "SKILL.md"), "w", encoding="utf-8").write(f"""---
 name: sentinela
-description: "Atalho do sentinela no Kiro. Sem flag faz auditoria completa do projeto; --diff [base] audita só as mudanças; --fix corrige CRITICAL/HIGH; --dev <feature> cria uma feature pelo pipeline com gates. Use só quando o usuário digitar /sentinela."
+description: "Atalho do sentinela no Kiro. Primeiro o usuário escolhe as áreas (Engenheiro, Arquiteto, Backend, Frontend, UI/UX, QA, DevOps). Sem flag faz auditoria completa do projeto; --diff [base] audita só as mudanças; --fix corrige CRITICAL/HIGH; --dev <feature> cria uma feature pelo pipeline com gates. Use só quando o usuário digitar /sentinela."
 ---
 
 Execute o sentinela **nesta conversa** com o pedido que veio depois de `/sentinela` (vazio = auditoria completa).
 
-1. Leia as instruções do agente em `{os.path.join(dest, "agents", "sentinela.json")}` (campo `prompt`) e siga-as integralmente: Preparação, regras, escolha de modo, ordem das etapas e relatório.
-2. Pasta de scripts (`$S`): `{scripts}`.
-3. Aviso ao usuário, uma vez: fora do agente sentinela o hook de bloqueio de banco **não** está ativo; a regra de nunca acessar banco continua valendo. Para o bloqueio automático, use o agente: `kiro-cli chat --agent sentinela`.
+1. Pasta de scripts (`$S`): `{scripts}`.
+2. Áreas: se o pedido não tiver `--papeis=<ids>` nem `--todos`, mostre a saída de `python3 {os.path.join(scripts, "papeis.py")} lista` (lista numerada: Engenheiro de software, Arquiteto, Backend, Frontend, UI/UX, QA, DevOps) e **espere** a resposta com os números. Depois `papeis.py resolver "<resposta>"` e `papeis.py salvar "<resposta>"`, e mostre numa linha as áreas e etapas escolhidas.
+3. Leia as instruções do agente em `{os.path.join(dest, "agents", "sentinela.json")}` (campo `prompt`) e siga-as integralmente com a linha `Papéis: <ids resolvidos>`: Preparação, regras, escolha de modo, ordem das etapas e relatório.
+4. Aviso ao usuário, uma vez: fora do agente sentinela o hook de bloqueio de banco **não** está ativo; a regra de nunca acessar banco continua valendo. Para o bloqueio automático, use o agente: `kiro-cli chat --agent sentinela`.
 """)
 
 # 3. Agente JSON (formato Kiro CLI 2.x; no CLI V3 / IDE 1.0 rode /upgrade-agent)

@@ -84,6 +84,8 @@ def test_instalador_kiro_steering(tmp_path):
     assert steering.startswith("---\ninclusion: always\n---")
     agente = json.loads((kiro / "agents" / "sentinela.json").read_text())
     assert f"file://{kiro / 'steering' / 'sentinela.md'}" in agente["resources"]
+    atalho = (kiro / "skills" / "sentinela" / "SKILL.md").read_text()
+    assert "papeis.py" in atalho and "lista" in atalho
     matchers = [h["matcher"] for h in agente["hooks"]["preToolUse"]]
     assert matchers.count("execute_bash") == 2 and "fs_write" in matchers
 

@@ -6,12 +6,31 @@ Agente e skills para o Claude Code. Audita a qualidade de qualquer projeto e imp
 
 | Comando | O que faz |
 |---|---|
-| `/sentinela:sentinela` | Auditoria completa: regressão, bugs, segurança, API, testes, performance, observabilidade, simplicidade, arquitetura, frontend e SEO, com nota, evolução histórica e até 2 propostas de arquitetura |
+| `/sentinela:sentinela` | Auditoria completa das áreas escolhidas (regressão, bugs, segurança, API, testes, performance, observabilidade, simplicidade, arquitetura, frontend, SEO, UX, infraestrutura), com nota, evolução histórica e até 2 propostas de arquitetura (área Arquiteto) |
 | `/sentinela:sentinela --diff [base]` | Auditoria só das mudanças da branch e dos dependentes diretos (dia a dia e CI) |
 | `/sentinela:sentinela --fix` | Auditoria e correção dos achados CRITICAL/HIGH confirmados, com teste antes |
 | `/sentinela:sentinela --dev <feature> [--perfil=feature\|express\|bugfix\|refactor]` | Pipeline: diagnóstico → grill-me → contrato OpenAPI → domínio/portas + testes vermelhos → implementação → testes verdes, rastreabilidade e gates. O avanço entre etapas é decidido por `estado.py`, não pelo modelo |
 
 Na instalação manual (`install.sh`), o comando é `/sentinela`. O agente também pode ser chamado em texto: "use o sentinela para auditar o projeto".
+
+## Áreas (papéis)
+
+Ao rodar `/sentinela`, aparece um seletor com seleção múltipla (no Kiro, uma lista numerada) e o sentinela usa só as etapas, skills e ferramentas das áreas marcadas:
+
+| Área | Etapas da auditoria | Skills e ferramentas extras | Validação extra no `--dev` |
+|---|---|---|---|
+| Engenheiro de software | regressão, bugs, segurança, testes, simplicidade | `verificar-impacto`, `pr-review`, `debug-socratico`, `changed-files.sh`, `check-openapi-diff.py` | `security-auditor` |
+| Arquiteto de software | simplicidade, arquitetura, API + **propostas de arquitetura** | `clean-arch`, `clean-arch-enforcer`, `design-api`, `grill-me`, `check-imports.sh`, `check-openapi(-diff).py` | `clean-arch-enforcer` |
+| Desenvolvedor backend | bugs, segurança, API, performance, observabilidade | `backend-tdd`, `design-api`, `cv-pipeline-architect`, `verificar-impacto` | `security-auditor`, `api-route-tester` |
+| Desenvolvedor frontend | frontend, SEO, bugs, performance | | `frontend-auditor` |
+| UI/UX | UX e usabilidade, frontend (acessibilidade) | `ux-auditor` | `ux-auditor` |
+| QA | regressão, testes, API, bugs | `backend-tdd`, `debug-socratico`, `check-trace.py` | `test-coverage-auditor` |
+| DevOps | entrega e infraestrutura, observabilidade, segurança, performance | `devops-auditor` (hadolint, actionlint, trivy, checkov... se instalados) | `devops-auditor` |
+
+- Pular o seletor: `/sentinela --papeis=backend,qa --diff main` ou `/sentinela --todos`.
+- A última seleção fica em `.sentinela/papeis.json` e é usada quando não dá para perguntar (CI com `claude -p`, subagente). O exemplo de CI usa `--todos`.
+- A etapa 0 (contextualização) entra sempre; uma etapa da área escolhida que não se aplica ao projeto continua sendo pulada com motivo.
+- Para mudar o que cada área inclui, edite `skills/sentinela/references/papeis.json` (os testes conferem se as skills e os scripts citados existem).
 
 ## Instalação (plugin, recomendado)
 
@@ -91,6 +110,7 @@ Mentorias sob demanda, roteadas pelo steering:
 | `ativo` | Liga o bloqueio de banco durante a execução | não (`.gitignore`) |
 | `atual`, `turno-usuario` | Feature do `--dev` em andamento e hora da última resposta do usuário | não (`.gitignore`) |
 | `audit.jsonl` | Trilha só de acréscimo: gates, aprovações, avanços, bloqueios de banco e de escrita, auditorias | opcional |
+| `papeis.json` | Última seleção de áreas do `/sentinela` (usada em CI e subagente) | sim, se o time usa as mesmas áreas |
 | `aprendizados.md` | Regras do projeto aprendidas com correções do usuário, lidas no início de cada execução | sim |
 | `ignore.yml` | Achados aceitos, com motivo e data de expiração | sim |
 | `auditorias/*.md` | Histórico de relatórios com notas no cabeçalho | opcional |
@@ -108,6 +128,7 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status) e `relatorio` (resumo da trilha: gates reprovados por etapa, aprovações, bloqueios, duração). 0 ok, 1 recusado, 2 uso inválido |
 | `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
 | `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
+| `papeis.py menu\|lista\|resolver\|salvar\|salvo` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts e validações do `--dev`. `menu` gera as perguntas do seletor |
 | `perfil.py ler\|salvar\|apagar` | Perfil de mentoria do steering (`~/.mentor-agent/profile.json`: `user_name`, `agent_name`, `dynamic`). Nomes validados (1 a 40 caracteres) |
 | `check-trace.py .sentinela/<feature>` | Gate de rastreabilidade: requisito (`R1`) → critério (`CA1 (R1)`) → teste no `testes.md`. 0 aprovado, 1 reprovado, 2 spec sem IDs |
 | `changed-files.sh [base]` | Arquivos alterados para `--diff` |
@@ -172,7 +193,7 @@ claude plugin eval . --case auditoria-completa --scaffold --allow-tools Bash Wri
 .claude-plugin/        plugin.json e marketplace.json
 agents/sentinela.md    o agente (modos, ordem das etapas, relatório)
 hooks/hooks.json       hooks: bloqueio de banco, bloqueio de escrita no --dev, registro de resposta do usuário
-skills/                25 skills; skills/sentinela/ tem o atalho, scripts/ e references/
+skills/                27 skills; skills/sentinela/ tem o atalho, scripts/ e references/
 evals/                 fixture com defeitos plantados e casos de eval
 tests/                 testes dos scripts e hooks (pytest)
 examples/              workflow de CI

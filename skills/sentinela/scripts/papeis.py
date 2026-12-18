@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Papéis (áreas) do sentinela: resolve a seleção do usuário em etapas, skills e scripts.
+
+Uso (na raiz do projeto):
+  papeis.py menu                       JSON pronto para o seletor (AskUserQuestion no Claude Code)
+  papeis.py lista                      lista numerada em texto (Kiro e qualquer chat sem seletor)
+  papeis.py resolver <seleção>         JSON com papéis, etapas (em ordem), skills, scripts e validações do --dev
+  papeis.py salvar <seleção>           grava a seleção em .sentinela/papeis.json (usada quando não dá para perguntar)
+  papeis.py salvo                      imprime a seleção salva (ou nada)
+
+<seleção>: ids ou números separados por vírgula ou espaço (ex.: "backend,qa", "3 6"), rótulos do menu
+("Desenvolvedor backend"), ou "todos". A etapa 0 (contextualização) entra sempre.
+Saída: 0 ok | 2 seleção inválida ou uso inválido.
+"""
+import json
+import os
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+DADOS = Path(__file__).resolve().parent.parent / "references" / "papeis.json"
+SALVO = Path(".sentinela") / "papeis.json"
+
+
+def carregar():
+    with open(DADOS, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(c) != "Mn")
+
+
+def ids_da_selecao(d, args):
+    """Converte ids, números (ordem do menu), rótulos ou 'todos' em ids de papel. Erro: sai com 2."""
+    ordem = list(d["papeis"])
+    rotulos = {sem_acento(p["rotulo"]): pid for pid, p in d["papeis"].items()}
+    todos_rotulos = {sem_acento(m.get("opcao_todos", "")) for m in d["menu"]} - {""}
+    texto = " ".join(args).strip()
+    if not texto:
+        sair("ERRO: seleção vazia. Use ids, números, rótulos ou 'todos'.")
+    pedacos = [p.strip() for p in re.split(r"[,;\n]", texto) if p.strip()]
+    if len(pedacos) == 1 and " " in pedacos[0] and sem_acento(pedacos[0]) not in set(rotulos) | todos_rotulos:
+        pedacos = pedacos[0].split()
+    escolhidos = []
+    for p in pedacos:
+        chave = sem_acento(p)
+        if chave in ("todos", "todas", "all") or chave in todos_rotulos:
+            return ordem
+        if chave.isdigit() and 1 <= int(chave) <= len(ordem):
+            pid = ordem[int(chave) - 1]
+        elif chave in d["papeis"]:
+            pid = chave
+        elif chave in rotulos:
+            pid = rotulos[chave]
+        else:
+            sair(f"ERRO: papel desconhecido: {p!r}. Válidos: {', '.join(ordem)} (ou 1 a {len(ordem)}, ou 'todos').")
+        if pid not in escolhidos:
+            escolhidos.append(pid)
+    return [pid for pid in ordem if pid in escolhidos]
+
+
+def resolver(d, ids):
+    etapas = {0}
+    skills, scripts, validacao = [], [], []
+    for pid in ids:
+        p = d["papeis"][pid]
+        etapas.update(p["etapas"])
+        for lista, itens in ((skills, p["skills_extra"]), (scripts, p["scripts"]), (validacao, p["dev_validacao"])):
+            lista += [i for i in itens if i not in lista]
+    etapas_info = [{"numero": n, **d["etapas"][str(n)]} for n in sorted(etapas)]
+    for e in etapas_info:
+        if e["skill"] not in skills:
+            skills.append(e["skill"])
+    return {
+        "papeis": ids,
+        "rotulos": [d["papeis"][i]["rotulo"] for i in ids],
+        "todos": len(ids) == len(d["papeis"]),
+        "etapas": etapas_info,
+        "areas": [e["area"] for e in etapas_info if e["area"]],
+        "skills": skills,
+        "scripts": scripts,
+        "dev_validacao": validacao,
+        "propostas_arquitetura": any(d["papeis"][i]["propostas_arquitetura"] for i in ids),
+    }
+
+
+def sair(msg, codigo=2):
+    print(msg)
+    sys.exit(codigo)
+
+
+def main():
+    if len(sys.argv) < 2:
+        sair(__doc__)
+    cmd, args = sys.argv[1], sys.argv[2:]
+    d = carregar()
+    if cmd == "menu":
+        perguntas = []
+        for m in d["menu"]:
+            opcoes = [{"label": d["papeis"][pid]["rotulo"], "description": d["papeis"][pid]["resumo"]} for pid in m["papeis"]]
+            if m.get("opcao_todos"):
+                opcoes.append({"label": m["opcao_todos"], "description": "Todas as áreas acima, como na auditoria completa."})
+            perguntas.append({"question": m["pergunta"], "header": m["header"], "multiSelect": True, "options": opcoes})
+        print(json.dumps({"questions": perguntas}, ensure_ascii=False, indent=2))
+    elif cmd == "lista":
+        print("Quais áreas o sentinela deve cobrir? Responda com os números (ex.: 3, 6) ou 'todos'.")
+        for i, p in enumerate(d["papeis"].values(), 1):
+            print(f"  [{i}] {p['rotulo']}: {p['resumo']}")
+    elif cmd == "resolver":
+        print(json.dumps(resolver(d, ids_da_selecao(d, args)), ensure_ascii=False, indent=2))
+    elif cmd == "salvar":
+        ids = ids_da_selecao(d, args)
+        SALVO.parent.mkdir(exist_ok=True)
+        tmp = SALVO.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"papeis": ids}, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, SALVO)
+        print(",".join(ids))
+    elif cmd == "salvo":
+        try:
+            ids = json.loads(SALVO.read_text(encoding="utf-8")).get("papeis") or []
+        except (OSError, ValueError):
+            return 0
+        validos = [i for i in ids if i in d["papeis"]]
+        if validos:
+            print(",".join(validos))
+    else:
+        sair(__doc__)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
