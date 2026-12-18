@@ -43,9 +43,10 @@ PERFIS = {
     "refactor": [1, 4, 5, 6],
     "security-patch": [1, 4, 5, 6],
     "infra": [1, 2, 4, 5, 6],
+    "migracao": [1, 2, 4, 5, 6],
 }
 # Etapas com revisão independente (revisor que não produziu o artefato), por perfil.
-REVISAO = {"feature": {3, 4}, "infra": {2, 4}, "security-patch": {4}}
+REVISAO = {"feature": {3, 4}, "infra": {2, 4}, "security-patch": {4}, "migracao": {2, 4}}
 MAX_TENTATIVAS = 3
 MAX_RODADAS = 3
 MAX_VOLTAS = 3

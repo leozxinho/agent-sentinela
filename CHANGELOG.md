@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.0
+
+Ideias do Caveman (JuliusBrussee/caveman, Apache-2.0), reescritas em português; créditos em `NOTICE`.
+
+- **Disciplinas de execução** (`references/disciplinas.md`): correção cirúrgica (bugfix), refatoração segura (refactor), construção enxuta (feature/express, etapa 5), migração e verificar e parar (etapa 6), cada uma com a prova e o ponto de parada; mensagem de commit sugerida no relatório final.
+- **Perfil `migracao`** (1 2 4 5 6, revisão independente nas etapas 2 e 4): plano de ida e volta, expandir → migrar → verificar → contrair, contração destrutiva só com pedido explícito, nunca roda migração contra banco.
+- **`pr-review --curto`**: uma linha por apontamento (`arquivo:L<linha>: nível: problema. correção.`), parágrafo normal para segurança e arquitetura.
+- Removidos os evals e o exemplo de CI que usavam API paga; o projeto de exemplo continua para os testes.
+
 ## 2.6.0
 
 Ideias do AI-DLC (awslabs/aidlc-workflows, MIT-0) adaptadas, com foco em arquitetura e engenharia antes do código.

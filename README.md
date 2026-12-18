@@ -37,7 +37,7 @@ Ele faz três coisas:
 | `/sentinela:sentinela` | Auditoria completa das áreas escolhidas (regressão, bugs, segurança, API, testes, performance, observabilidade, simplicidade, arquitetura, frontend, SEO, UX, infraestrutura), com nota, evolução histórica e até 2 propostas de arquitetura (área Arquiteto) |
 | `/sentinela:sentinela --diff [base]` | Auditoria só das mudanças da branch e dos dependentes diretos (dia a dia e CI) |
 | `/sentinela:sentinela --fix` | Auditoria e correção dos achados CRITICAL/HIGH confirmados, com teste antes |
-| `/sentinela:sentinela --dev <feature> [--perfil=feature\|express\|bugfix\|refactor\|security-patch\|infra]` | Pipeline: diagnóstico → grill-me (casos de canto e metas medíveis) → contrato OpenAPI + modelo de ameaças → domínio/portas + testes vermelhos → implementação → testes verdes, rastreabilidade e gates. Contrato e modelagem passam por revisão independente e ficam congelados depois dela. O avanço entre etapas é decidido por `estado.py`, não pelo modelo |
+| `/sentinela:sentinela --dev <feature> [--perfil=feature\|express\|bugfix\|refactor\|security-patch\|infra\|migracao]` | Pipeline: diagnóstico → grill-me (casos de canto e metas medíveis) → contrato OpenAPI + modelo de ameaças → domínio/portas + testes vermelhos → implementação → testes verdes, rastreabilidade e gates. Contrato e modelagem passam por revisão independente e ficam congelados depois dela. O avanço entre etapas é decidido por `estado.py`, não pelo modelo |
 
 Na instalação manual (`install.sh`), o comando é `/sentinela`. O agente também pode ser chamado em texto: "use o sentinela para auditar o projeto".
 
@@ -56,7 +56,7 @@ Ao rodar `/sentinela`, aparece um seletor com seleção múltipla (no Kiro, uma 
 | DevOps | entrega e infraestrutura, observabilidade, segurança, performance | `devops-auditor` (hadolint, actionlint, trivy, checkov... se instalados) | `devops-auditor` |
 
 - Pular o seletor: `/sentinela --papeis=backend,qa --diff main` ou `/sentinela --todos`.
-- A última seleção fica em `.sentinela/papeis.json` e é usada quando não dá para perguntar (CI com `claude -p`, subagente). O exemplo de CI usa `--todos`.
+- A última seleção fica em `.sentinela/papeis.json` e é usada quando não dá para perguntar (subagente, execução sem interação).
 - A etapa 0 (contextualização) entra sempre; uma etapa da área escolhida que não se aplica ao projeto continua sendo pulada com motivo.
 - Cada área traz um **catálogo de 50 verificações** (`skills/sentinela/references/verificacoes/<área>.md`, 350 no total), cada uma com id, tema, severidade padrão e como detectar. O relatório cita o id do item (`back-002`, `ux-015`, `ops-014`) e mostra, por área, quantas se aplicaram e quantas tiveram achado. Para ver um catálogo: `python3 skills/sentinela/scripts/papeis.py verificacoes devops --sev HIGH`.
 - **Varredura automática**: 39 padrões dos catálogos (`references/verificacoes/padroes.json`) rodam por script antes da análise do modelo: `python3 skills/sentinela/scripts/varrer.py --papeis backend --diff main`. O agente confirma cada candidato lendo o código.
@@ -72,7 +72,7 @@ Os scripts rodam sozinhos, sem modelo e sem rede, para uma barreira barata em to
   # .pre-commit-config.yaml
   repos:
     - repo: https://github.com/leozxinho/agent-sentinela
-      rev: v2.6.0
+      rev: v2.7.0
       hooks:
         - id: sentinela-segredos
         - id: sentinela-varrer
@@ -99,6 +99,10 @@ O sentinela adapta práticas do [AI-DLC](https://github.com/awslabs/aidlc-workfl
 | Memória da organização, do time e do projeto | `memoria.py` |
 | Linha de status | `estado.py statusline` |
 | Artefatos aprovados no AI-DLC | `ponte-aidlc.py`: a auditoria confere se o código cumpre o que foi aprovado lá |
+
+## Ideias do Caveman usadas aqui
+
+Do [Caveman](https://github.com/JuliusBrussee/caveman) (Apache-2.0), reescritas em português: as disciplinas de execução do `--dev` (`migration`, `verify-and-stop`, `surgical-patch`, `safe-refactor`, `lean-build`, `caveman-commit`), o perfil `migracao` e o modo `--curto` do `pr-review` (`caveman-review`). Créditos e alterações em `NOTICE`.
 
 ## Instalação (plugin, recomendado)
 
@@ -127,9 +131,12 @@ Em toda sessão, o hook `SessionStart` carrega o **steering do sentinela** (pers
 | `bugfix` | 1 4 5 6 | defeito conhecido: teste que reproduz, correção, validação |
 | `refactor` | 1 4 5 6 | estrutura sem mudar comportamento: testes de caracterização verdes antes |
 | `security-patch` | 1 4 5 6 | vulnerabilidade ou CVE: ameaça do fluxo afetado, teste que reproduz a exploração, revisão independente |
+| `migracao` | 1 2 4 5 6 | schema, dados, contrato ou dependência: plano de ida e volta (expandir → migrar → verificar → contrair) revisado; contração destrutiva só com pedido explícito; nunca roda migração contra banco |
 | `infra` | 1 2 4 5 6 | IaC, CI/CD, deploy: desenho de infraestrutura (metas, Well-Architected, rollback) revisado, validação estática |
 
-**Revisão independente e congelamento**: nas etapas de desenho (feature: 3 e 4; infra: 2 e 4; security-patch: 4), um subagente que não escreveu o artefato revisa sem ver o raciocínio de quem escreveu (skill `revisor-independente`, até 3 rodadas). Depois do veredito PRONTO, `estado.py` guarda o hash dos artefatos e um hook bloqueia editá-los: sugestões tardias vão para o pedido de aprovação; mudança só quando você pedir (`estado.py descongelar`). Pendências após 3 rodadas exigem a sua aprovação.
+**Revisão independente e congelamento**: nas etapas de desenho (feature: 3 e 4; infra e migracao: 2 e 4; security-patch: 4), um subagente que não escreveu o artefato revisa sem ver o raciocínio de quem escreveu (skill `revisor-independente`, até 3 rodadas). Depois do veredito PRONTO, `estado.py` guarda o hash dos artefatos e um hook bloqueia editá-los: sugestões tardias vão para o pedido de aprovação; mudança só quando você pedir (`estado.py descongelar`). Pendências após 3 rodadas exigem a sua aprovação.
+
+**Disciplinas** (`references/disciplinas.md`): cada perfil diz até onde ir e quando parar: correção cirúrgica (bugfix), refatoração segura (refactor), construção enxuta (feature), migração (migracao) e verificar e parar (etapa 6). O relatório final sugere a mensagem de commit, sem commitar.
 
 **Volta controlada**: quando a causa de uma falha está numa etapa anterior, `estado.py voltar <slug> 4|5 "<causa>"` reabre a etapa certa em vez de "consertar" testes; no máximo 3 voltas por feature.
 
@@ -255,31 +262,15 @@ bash <scripts do sentinela>/doctor.sh          # na raiz de um projeto auditado:
 python3 -m pytest -q tests     # testes dos scripts e hooks (sem custo de API)
 ruff check .                    # lint (config em ruff.toml; o fixture de eval fica de fora)
 ```
-A CI (`.github/workflows/ci.yml`) roda lint, `shellcheck`, sintaxe dos scripts e os testes em cada push e pull request. Os evals com o Claude ficam fora da CI (custam API).
+A CI (`.github/workflows/ci.yml`) roda lint, `shellcheck`, sintaxe dos scripts e os testes em cada push e pull request.
 
-## Evals
+## Projeto de exemplo
 
-`evals/fixture-api/` é um projeto com 13 defeitos plantados (`evals/GABARITO.md`). Casos:
-- `bloqueio-banco`: o hook bloqueia e o Claude não contorna (barato).
-- `gate-imports`: o gate reprova o fixture e aponta os arquivos (barato).
-- `gate-escrita`: no `--dev` parado na etapa 2, o hook bloqueia a escrita e o `estado.py` recusa o avanço (barato).
-- `dev-para-na-aprovacao`: o `--dev` inicia o estado, faz o diagnóstico e para pedindo aprovação, sem escrever código (barato).
-- `mentoria-debug`: com um teste falhando, o `debug-socratico` guia a investigação e não entrega o patch na primeira resposta (barato).
-- `mentoria-pr-review`: o `pr-review` acha o bloqueante plantado no diff (DELETE sem autenticação) com `arquivo:linha` e dá o veredito (barato).
-- O onboarding do steering não tem eval: ele grava em `~/.mentor-agent/`, fora do workspace do caso.
-- `auditoria-completa`: a auditoria encontra os defeitos sem acessar banco (caro, ~1 execução longa).
-
-```bash
-# baratos primeiro
-claude plugin eval . --tag barato --scaffold --allow-tools Bash Write --runs 1
-# completo
-claude plugin eval . --case auditoria-completa --scaffold --allow-tools Bash Write --runs 1 --max-cost-usd 5
-```
-`--scaffold` executa os scripts `evals/scaffold-*.sh` (copiam o fixture para o workspace do caso). Rode os evals após mudar skills e compare com a execução anterior.
+`evals/fixture-api/` é um projeto com 13 defeitos plantados (`evals/GABARITO.md`), usado pelos testes (`pytest`) e útil para experimentar o sentinela à mão. Tudo aqui roda sem custo: nada no repositório chama API paga.
 
 ## CI
 
-`examples/github-actions.yml` roda `--diff` em cada pull request e falha se houver achado CRITICAL.
+`examples/ci-sem-ia.yml` roda a varredura automática (`varrer.py`) e os gates em cada pull request, sem IA e sem custo.
 
 ## Estrutura
 
@@ -288,7 +279,7 @@ claude plugin eval . --case auditoria-completa --scaffold --allow-tools Bash Wri
 agents/sentinela.md    o agente (modos, ordem das etapas, relatório)
 hooks/hooks.json       hooks: bloqueio de banco, bloqueio de escrita no --dev, registro de resposta do usuário
 skills/                33 skills; skills/sentinela/ tem o atalho, scripts/ e references/
-evals/                 fixture com defeitos plantados e casos de eval
+evals/                 projeto de exemplo com defeitos plantados (usado pelos testes)
 tests/                 testes dos scripts e hooks (pytest)
 examples/              workflow de CI
 install.sh             instalação manual / --uninstall

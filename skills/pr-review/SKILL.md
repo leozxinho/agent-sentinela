@@ -1,7 +1,7 @@
 ---
 name: pr-review
 description: Revisa as alterações do Git com critério de engenharia sênior antes de abrir PR ou dar merge, separando bloqueantes, riscos em produção e sugestões opcionais, sempre com arquivo e linha reais - regra de negócio e bordas, erros e timeouts, concorrência, segurança, quebra de contrato de API (check-openapi-diff) e de camadas (check-imports). Use quando a pessoa pedir revisão das mudanças atuais, do diff ou pré-PR. Para auditoria completa com nota, use o sentinela --diff.
-argument-hint: "[base opcional, ex.: main]"
+argument-hint: "[base opcional, ex.: main] [--curto]"
 ---
 
 # Revisão de PR Sênior
@@ -33,6 +33,14 @@ Antes de abrir PR, antes de merge, ou quando a pessoa pedir revisão das altera�
    - **Sugestão opcional** (LOW): legibilidade ou simplicidade sem impacto funcional.
 5. Problema de código repetido no diff com a mesma causa vira um apontamento só, no nível da causa. Apresente os apontamentos de arquitetura e engenharia antes dos de código. Cada apontamento: `arquivo:linha`, o problema, o porquê e a correção sugerida. Antes de apontar, confira se o problema já é tratado em outra camada (middleware, decorator, validação no schema). Sem problema bloqueante, diga isso claramente.
 6. Feche com o veredito: **pode abrir/mergear**, **pode com ressalvas** (lista curta) ou **não pode** (bloqueantes). Não corrija nada sem a pessoa pedir.
+
+## Modo `--curto`
+Adaptado do `caveman-review` (Caveman, Apache-2.0; créditos em `NOTICE`). Mesmo fluxo e mesma ordem (arquitetura, engenharia, código); muda só a escrita, para gastar menos tokens e colar direto no PR:
+- Uma linha por apontamento: `arquivo:L<linha>: <nível>: <problema>. <correção>.` Níveis: `bloqueante`, `risco`, `sugestão`, `pergunta` (dúvida real, não sugestão disfarçada).
+- Nomes exatos de funções e variáveis entre crases; correção concreta ("envolva em `com_backoff(3)`"), nunca "considere refatorar".
+- Corte: "notei que", "talvez", "parece que", elogios por item, repetir o que a linha faz.
+- **Escreva em parágrafo normal** quando o apontamento é de segurança (precisa do cenário de exploração), de arquitetura (precisa do porquê) ou quando a pessoa está aprendendo; depois volte ao formato curto.
+- Feche com uma linha de veredito.
 
 ## Regras do sentinela que valem aqui
 - Evidência e classificação: `../sentinela/references/regras-comuns.md`. Achado aceito em `.sentinela/ignore.yml` não entra (CRITICAL entra sempre).

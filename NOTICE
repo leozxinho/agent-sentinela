@@ -1,0 +1,21 @@
+sentinela
+Copyright 2026 Leonardo de Oliveira
+
+Partes do sentinela adaptam ideias e textos de outros projetos, reescritos em
+português e ajustados às regras do sentinela:
+
+- AI-DLC (https://github.com/awslabs/aidlc-workflows), Copyright Amazon.com, Inc.
+  ou suas afiliadas, licença MIT-0. Usado em: revisor-independente, casos de
+  canto (references/casos-de-canto.md), modelagem-ameacas, requisitos-nfr,
+  revisao-well-architected, base-de-conhecimento, registrar-decisao, perfis
+  security-patch e infra, volta controlada, memória em três níveis e
+  ponte-aidlc.py.
+
+- Caveman (https://github.com/JuliusBrussee/caveman), Copyright 2026 Julius
+  Brussee, licença Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+  Usado em: references/disciplinas.md (a partir das skills migration,
+  verify-and-stop, surgical-patch, safe-refactor, lean-build e caveman-commit),
+  perfil migracao e o modo --curto do pr-review (a partir de caveman-review).
+  Alterações: tradução, reorganização por perfil e etapa do --dev e regras do
+  sentinela (nunca acessar banco, arquitetura antes de código). "Caveman" é
+  marca de Julius Brussee; o sentinela não usa o nome nem o logo como seus.

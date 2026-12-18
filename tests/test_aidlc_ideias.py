@@ -110,7 +110,8 @@ def test_perfis_sem_revisao_nao_exigem(estado, projeto):
     assert estado("revisar", "f", "pronto", "x", artefato(projeto)).returncode == 1
 
 
-@pytest.mark.parametrize("perfil, etapas", [("security-patch", [1, 4, 5, 6]), ("infra", [1, 2, 4, 5, 6])])
+@pytest.mark.parametrize("perfil, etapas", [("security-patch", [1, 4, 5, 6]), ("infra", [1, 2, 4, 5, 6]),
+                                            ("migracao", [1, 2, 4, 5, 6])])
 def test_perfis_novos(estado, projeto, perfil, etapas):
     assert estado("init", "f", "--perfil", perfil).returncode == 0
     st = json.loads((projeto / ".sentinela" / "f" / "estado.json").read_text())
@@ -323,3 +324,10 @@ def test_ponte_aidlc(tmp_path):
     assert r.returncode == 1 and [f["id"] for f in c["falhas"]] == ["FR2"]
     assert c["sem_teste"] == ["FR2", "NFR1"] and c["adiados"][0]["id"] == "NFR1"
     assert not list((tmp_path / "aidlc").rglob("*.tmp"))  # só leitura
+
+
+def test_migracao_exige_revisao_no_plano(estado, projeto):
+    ate_etapa(estado, projeto, 2, perfil="migracao")
+    estado("gate", "f", "ok")
+    r = estado("pedir-aprovacao", "f", "plano")
+    assert r.returncode == 1 and "revisão independente" in r.stdout

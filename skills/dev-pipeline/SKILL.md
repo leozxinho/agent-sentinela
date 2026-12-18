@@ -1,7 +1,7 @@
 ---
 name: dev-pipeline
-description: Orquestra a ordem obrigatória de execução das skills para novas features (máquina de estados com quality gates, aplicada por script e hooks, com trilha de auditoria, revisão independente com artefatos congelados e volta controlada) - perfis feature, express, bugfix, refactor, security-patch e infra; diagnóstico, desafio do escopo, contrato de API, modelagem limpa, testes primeiro, implementação (incluindo visão computacional) e validação final de testes, arquitetura e segurança. Cada etapa gera um artefato que alimenta a próxima e bloqueia o avanço se o critério falhar. Use para criar ou alterar features com segurança.
-argument-hint: "<descrição da feature> [--perfil=feature|express|bugfix|refactor|security-patch|infra] [--from=<etapa>]"
+description: Orquestra a ordem obrigatória de execução das skills para novas features (máquina de estados com quality gates, aplicada por script e hooks, com trilha de auditoria, revisão independente com artefatos congelados e volta controlada) - perfis feature, express, bugfix, refactor, security-patch, infra e migracao; diagnóstico, desafio do escopo, contrato de API, modelagem limpa, testes primeiro, implementação (incluindo visão computacional) e validação final de testes, arquitetura e segurança. Cada etapa gera um artefato que alimenta a próxima e bloqueia o avanço se o critério falhar. Use para criar ou alterar features com segurança.
+argument-hint: "<descrição da feature> [--perfil=feature|express|bugfix|refactor|security-patch|infra|migracao] [--from=<etapa>]"
 ---
 
 # Dev Pipeline (orquestrador de sequência)
@@ -23,9 +23,12 @@ Escolha o perfil pelo pedido (`--perfil=`); sem flag, proponha um na Etapa 1 e c
 | `bugfix` | 1 4 5 6 | defeito conhecido | Etapa 1 reproduz o bug e escreve o spec com o comportamento esperado; Etapa 4 só escreve o teste que reproduz o bug (sem modelagem) |
 | `refactor` | 1 4 5 6 | mudar estrutura sem mudar comportamento | Etapa 4 escreve testes de caracterização que **passam** antes da mudança (o gate B inverte: verdes, não vermelhos); nada de comportamento novo |
 | `security-patch` | 1 4 5 6 | responder a uma vulnerabilidade ou CVE | Etapa 1: entender o código afetado, a ameaça (STRIDE só do fluxo afetado, skill `modelagem-ameacas`) e o que o patch precisa garantir; Etapa 4: teste que reproduz a exploração (vermelho) + revisão independente; Etapa 6: `security-auditor` no fluxo inteiro, não só no diff |
+| `migracao` | 1 2 4 5 6 | mudança de schema, dados, contrato, protocolo, configuração ou dependência que precisa conviver com a versão antiga | Etapa 1 mapeia leitores, escritores, forma dos dados e janela de compatibilidade; Etapa 2 é o **plano de migração** (`migracao.md`: ida e volta, expandir → migrar → verificar → contrair) com revisão independente; Etapa 4: testes dos caminhos antigo e novo com fakes; contração destrutiva só com pedido explícito, em outra execução; nunca roda migração contra banco |
 | `infra` | 1 2 4 5 6 | mudança de infraestrutura (IaC, CI/CD, deploy, observabilidade) | Etapa 2 é o **desenho de infraestrutura** (skills `requisitos-nfr` e `revisao-well-architected`; rollback e RTO/RPO) com revisão independente; Etapa 4: testes de política e validação estática (`terraform validate`, `checkov`, `check-workflows.py`, nada aplicado); Etapa 6: `devops-auditor` |
 
-Etapas com **revisão independente** (skill `revisor-independente`): feature 3 e 4; infra 2 e 4; security-patch 4. Ordem dentro da etapa: gate → revisão (`estado.py revisar`) → pedido de aprovação (quando houver) → avançar. Depois da revisão PRONTO os artefatos ficam **congelados** (hook): não edite; mudanças só via `estado.py descongelar` quando o usuário pedir. Revisão com pendências após 3 rodadas exige aprovação do usuário mesmo na etapa 4.
+Etapas com **revisão independente** (skill `revisor-independente`): feature 3 e 4; infra e migracao 2 e 4; security-patch 4.
+
+**Disciplinas de execução** (`../sentinela/references/disciplinas.md`, até onde ir e quando parar): bugfix → correção cirúrgica; refactor → refatoração segura; feature e express → construção enxuta na Etapa 5; migracao → migração; Etapa 6 de todos → verificar e parar. Ordem dentro da etapa: gate → revisão (`estado.py revisar`) → pedido de aprovação (quando houver) → avançar. Depois da revisão PRONTO os artefatos ficam **congelados** (hook): não edite; mudanças só via `estado.py descongelar` quando o usuário pedir. Revisão com pendências após 3 rodadas exige aprovação do usuário mesmo na etapa 4.
 
 Perfil errado para o pedido (ex.: express em feature com rota nova): pare e proponha outro.
 
@@ -80,6 +83,7 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
 
 ## Etapa 5: Implementação
 - **Skill:** cv-pipeline-architect se o diagnóstico encontrou visão computacional/inferência; senão, implemente adapters, rotas e workers seguindo os padrões do projeto e as regras do clean-arch-enforcer.
+- **Disciplina do perfil** (`disciplinas.md`): construção enxuta, correção cirúrgica, refatoração segura ou migração. Pare quando a prova da disciplina passa.
 - Implemente nesta ordem: caso de uso → adapters (implementando as portas da Etapa 4) → rotas/workers → composição.
 - Não altere portas nem testes da Etapa 4 para "caber" na implementação. Se o design estiver errado: `estado.py voltar <slug> 4 "<causa>"`, explique ao usuário e refaça a modelagem (com nova revisão).
 - **Gate:** build, lint e type-check do projeto passam (os que existirem).
@@ -96,6 +100,7 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
   - nenhum comando bloqueado pelo hook de banco foi contornado;
   - skills de `dev_validacao` das áreas escolhidas (ex.: `frontend-auditor`, `ux-auditor`, `devops-auditor`, `test-coverage-auditor`) rodadas sobre os arquivos da feature, sem CRITICAL ou HIGH aberto;
   - requisitos aprovados no AI-DLC, se houver: `python3 $S/ponte-aidlc.py cobertura` sem FALHA.
+- **Verificar e parar** (`disciplinas.md`): menor conjunto de provas, cada resultado como passou, falhou, indisponível ou bloqueado; depois dos critérios, nada de polimento.
 - Falha cuja causa raiz está na implementação ou na modelagem: `estado.py voltar` (não corrija testes para passar).
 - **Decisões estruturais** tomadas na feature (contrato novo, quebra de contrato aceita, padrão de integração, armazenamento): proponha registrá-las como ADR (skill `registrar-decisao`), com o consentimento do usuário.
 
@@ -110,6 +115,7 @@ Gates: <lista com resultado>
 Revisões independentes: <etapa: veredito, rodadas, pendências>
 Voltas: <n>/3 (<de→para: causa>)
 Decisões registradas (ADR): <lista ou nenhuma>
+Commit sugerido (não executado): <mensagem no formato de disciplinas.md, seção Mensagem de commit>
 Trilha: .sentinela/audit.jsonl (<n> eventos desta feature)
 Pendências e riscos: <lista>
 Commit sugerido (Conventional Commits, pt-BR): <mensagem>
