@@ -58,7 +58,7 @@ Antes de propor, procure o padrão atual do projeto (rg por rotas, `openapi`, `s
 - Rate limit documentado nas rotas sensíveis (login, tokens, operações caras).
 
 ## 7. Artefato de saída
-Gere `.sentinela/<slug>/openapi.yaml` (OpenAPI 3.1) com: paths, schemas de request e response separados (DTOs, nunca o modelo do ORM), exemplos, respostas de erro referenciando um `Problem` comum e `securitySchemes`. Se o projeto gera OpenAPI a partir do código (FastAPI, NestJS), o arquivo é o contrato de referência para os testes, e a implementação deve gerar um schema equivalente.
+Gere `.sentinela/<slug>/openapi.yaml` (OpenAPI 3.1) com: `x-requisitos: [R1, ...]` em cada operação (os requisitos do `spec.md` que a justificam; o `check-trace.py` reprova rota sem requisito), paths, schemas de request e response separados (DTOs, nunca o modelo do ORM), exemplos, respostas de erro referenciando um `Problem` comum e `securitySchemes`. Se o projeto gera OpenAPI a partir do código (FastAPI, NestJS), o arquivo é o contrato de referência para os testes, e a implementação deve gerar um schema equivalente.
 
 Valide com o gate do sentinela: `python3 ../sentinela/scripts/check-openapi.py .sentinela/<slug>/openapi.yaml` (0 aprovado, 1 reprovado, 2 inválido). Ele confere versão 3.x, 2xx em toda operação, segurança declarada, erros `application/problem+json`, paginação em coleções e avisa sobre `Location` em 201, `additionalProperties`, `maximum` em `limit` e versionamento. Se o projeto já usa `@redocly/cli` ou `spectral`, rode também.
 

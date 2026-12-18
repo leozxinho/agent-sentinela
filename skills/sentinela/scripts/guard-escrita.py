@@ -140,6 +140,16 @@ def bloqueado(alvo, cwd, raiz):
     return dentro and not em_sentinela
 
 
+def registrar(raiz, evento, slug, etapa, detalhe):
+    try:
+        with open(os.path.join(raiz, ".sentinela", "audit.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+                                "evento": evento, "slug": slug, "etapa": etapa, "detalhe": detalhe},
+                               ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def main():
     try:
         d = json.load(sys.stdin)
@@ -156,7 +166,12 @@ def main():
     except Exception:
         return 0
     etapa = estado.get("atual", 0)
-    if estado.get("status") != "em_andamento" or etapa >= 4:
+    if estado.get("status") != "em_andamento":
+        return 0
+    rev = (estado.get("etapas", {}).get(str(etapa)) or {}).get("revisao") or {}
+    congelados = [os.path.normpath(os.path.join(raiz, a)) for a in rev.get("arquivos", {})] \
+        if rev.get("veredito") in ("pronto", "pendencias") else []
+    if etapa >= 4 and not congelados:
         return 0
 
     if isinstance(ti, str):
@@ -167,17 +182,24 @@ def main():
         alvos = [ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or ""]
     else:
         return 0
+    def abs_(a):
+        return os.path.normpath(a if os.path.isabs(a) else os.path.join(cwd, os.path.expanduser(a)))
+
+    tocados = [a for a in alvos if a and any(abs_(a) == c or c.startswith(abs_(a) + os.sep) for c in congelados)]
+    if tocados:
+        registrar(raiz, "escrita_congelada", slug, etapa, ", ".join(tocados))
+        print(f"BLOQUEADO pelo sentinela: {', '.join(tocados)} foi revisado e está congelado até a etapa {etapa} avançar.\n"
+              "Não aplique sugestões depois da revisão: mostre-as ao usuário no pedido de aprovação. Se o usuário pedir "
+              f"mudanças, rode 'estado.py descongelar {slug} \"<pedido>\"', ajuste, rode o gate e revise de novo.",
+              file=sys.stderr)
+        return 2
+    if etapa >= 4:
+        return 0
     proibidos = [a for a in alvos if a and bloqueado(a, cwd, raiz)]
     if not proibidos:
         return 0
 
-    try:
-        with open(os.path.join(raiz, ".sentinela", "audit.jsonl"), "a", encoding="utf-8") as f:
-            f.write(json.dumps({"ts": datetime.now().astimezone().isoformat(timespec="seconds"),
-                                "evento": "escrita_bloqueada", "slug": slug, "etapa": etapa,
-                                "detalhe": ", ".join(proibidos)}, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    registrar(raiz, "escrita_bloqueada", slug, etapa, ", ".join(proibidos))
     print(f"BLOQUEADO pelo sentinela: a feature '{slug}' está na etapa {etapa}; código do projeto só a partir da etapa 4.\n"
           f"Alvo: {', '.join(proibidos)}\n"
           f"Nas etapas 1 a 3, escreva só em .sentinela/{slug}/ (estado.md, spec.md, openapi.yaml).\n"

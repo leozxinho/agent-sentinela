@@ -37,7 +37,7 @@ Ele faz três coisas:
 | `/sentinela:sentinela` | Auditoria completa das áreas escolhidas (regressão, bugs, segurança, API, testes, performance, observabilidade, simplicidade, arquitetura, frontend, SEO, UX, infraestrutura), com nota, evolução histórica e até 2 propostas de arquitetura (área Arquiteto) |
 | `/sentinela:sentinela --diff [base]` | Auditoria só das mudanças da branch e dos dependentes diretos (dia a dia e CI) |
 | `/sentinela:sentinela --fix` | Auditoria e correção dos achados CRITICAL/HIGH confirmados, com teste antes |
-| `/sentinela:sentinela --dev <feature> [--perfil=feature\|express\|bugfix\|refactor]` | Pipeline: diagnóstico → grill-me → contrato OpenAPI → domínio/portas + testes vermelhos → implementação → testes verdes, rastreabilidade e gates. O avanço entre etapas é decidido por `estado.py`, não pelo modelo |
+| `/sentinela:sentinela --dev <feature> [--perfil=feature\|express\|bugfix\|refactor\|security-patch\|infra]` | Pipeline: diagnóstico → grill-me (casos de canto e metas medíveis) → contrato OpenAPI + modelo de ameaças → domínio/portas + testes vermelhos → implementação → testes verdes, rastreabilidade e gates. Contrato e modelagem passam por revisão independente e ficam congelados depois dela. O avanço entre etapas é decidido por `estado.py`, não pelo modelo |
 
 Na instalação manual (`install.sh`), o comando é `/sentinela`. O agente também pode ser chamado em texto: "use o sentinela para auditar o projeto".
 
@@ -72,13 +72,33 @@ Os scripts rodam sozinhos, sem modelo e sem rede, para uma barreira barata em to
   # .pre-commit-config.yaml
   repos:
     - repo: https://github.com/leozxinho/agent-sentinela
-      rev: v2.5.0
+      rev: v2.6.0
       hooks:
         - id: sentinela-segredos
         - id: sentinela-varrer
   ```
 - **CI**: `examples/ci-sem-ia.yml` roda a varredura nos arquivos alterados do PR, envia o SARIF para o code scanning do GitHub e checa segredos, workflows e aceites.
 - Falso positivo ou risco aceito: registre em `.sentinela/ignore.yml` com `id`, `arquivo`, `motivo` e `expira` (formato em `skills/sentinela/references/regras-comuns.md`).
+
+## Ideias do AI-DLC usadas aqui
+
+O sentinela adapta práticas do [AI-DLC](https://github.com/awslabs/aidlc-workflows) (AWS, licença MIT-0) e conversa com ele:
+
+| Do AI-DLC | No sentinela |
+|---|---|
+| Revisor independente com ciclo apontar-corrigir e congelamento depois da revisão | skill `revisor-independente`, `estado.py revisar/descongelar`, hook de congelamento |
+| Volta da validação para a implementação, com limite | `estado.py voltar` (máx. 3) |
+| Escopos `security-patch` e `infra` | perfis do `--dev` |
+| Registro de decisões (ADR) | skill `registrar-decisao` e `adr.py` |
+| Modelagem de ameaças STRIDE | skill `modelagem-ameacas` (`ameacas.md` na etapa 3) |
+| Requisitos não funcionais com SLI/SLO | skill `requisitos-nfr`, `RNF` no spec, conferidos pelo `check-trace.py` |
+| Revisão Well-Architected | skill `revisao-well-architected` (área Arquiteto e DevOps) |
+| Engenharia reversa persistente | skill `base-de-conhecimento` e `codekb.py` (com deriva arquitetural) |
+| Checklist de casos de canto | `references/casos-de-canto.md`, usado pelo `grill-me` e pelo revisor |
+| Rastreabilidade por elemento e origem das afirmações | `check-trace.py` (RNF, rota sem requisito, `[suposição]`) |
+| Memória da organização, do time e do projeto | `memoria.py` |
+| Linha de status | `estado.py statusline` |
+| Artefatos aprovados no AI-DLC | `ponte-aidlc.py`: a auditoria confere se o código cumpre o que foi aprovado lá |
 
 ## Instalação (plugin, recomendado)
 
@@ -106,6 +126,18 @@ Em toda sessão, o hook `SessionStart` carrega o **steering do sentinela** (pers
 | `express` | 1 4 5 6 | mudança trivial sem contrato público (antigo `--skip-grill`) |
 | `bugfix` | 1 4 5 6 | defeito conhecido: teste que reproduz, correção, validação |
 | `refactor` | 1 4 5 6 | estrutura sem mudar comportamento: testes de caracterização verdes antes |
+| `security-patch` | 1 4 5 6 | vulnerabilidade ou CVE: ameaça do fluxo afetado, teste que reproduz a exploração, revisão independente |
+| `infra` | 1 2 4 5 6 | IaC, CI/CD, deploy: desenho de infraestrutura (metas, Well-Architected, rollback) revisado, validação estática |
+
+**Revisão independente e congelamento**: nas etapas de desenho (feature: 3 e 4; infra: 2 e 4; security-patch: 4), um subagente que não escreveu o artefato revisa sem ver o raciocínio de quem escreveu (skill `revisor-independente`, até 3 rodadas). Depois do veredito PRONTO, `estado.py` guarda o hash dos artefatos e um hook bloqueia editá-los: sugestões tardias vão para o pedido de aprovação; mudança só quando você pedir (`estado.py descongelar`). Pendências após 3 rodadas exigem a sua aprovação.
+
+**Volta controlada**: quando a causa de uma falha está numa etapa anterior, `estado.py voltar <slug> 4|5 "<causa>"` reabre a etapa certa em vez de "consertar" testes; no máximo 3 voltas por feature.
+
+**Linha de status** (Claude Code): para ver a feature e a etapa no rodapé, em `~/.claude/settings.json`:
+```json
+{ "statusLine": { "type": "command", "command": "python3 <pasta do plugin>/skills/sentinela/scripts/estado.py statusline" } }
+```
+Fora de uma feature em andamento, não imprime nada. Se você já tem uma linha de status, chame os dois comandos no mesmo script.
 
 ## Instalação manual
 
@@ -160,10 +192,12 @@ Mentorias sob demanda, roteadas pelo steering:
 | `audit.jsonl` | Trilha só de acréscimo: gates, aprovações, avanços, bloqueios de banco e de escrita, auditorias | opcional |
 | `papeis.json` | Última seleção de áreas do `/sentinela` (usada em CI e subagente) | sim, se o time usa as mesmas áreas |
 | `verificacoes/` | Catálogo e padrões próprios do projeto, somados aos do sentinela | sim |
-| `aprendizados.md` | Regras do projeto aprendidas com correções do usuário, lidas no início de cada execução | sim |
+| `aprendizados.md` | Memória do projeto: regras aprendidas com correções do usuário, lidas no início de cada execução | sim |
+| `time.md` | Memória do time (vale sobre a da organização em `~/.sentinela/org.md`; abaixo da do projeto) | sim |
+| `codekb/` | Base de conhecimento do repositório: `inventario.md` e `meta.json` (script) e `arquitetura.md` (modelo); mostra a deriva arquitetural entre execuções | opcional (útil em PR) |
 | `ignore.yml` | Achados aceitos, com motivo e data de expiração; com `id` do catálogo, vale também para `varrer.py` e a CI (CRITICAL nunca é aceito) | sim (revise no PR) |
 | `auditorias/*.md` | Histórico de relatórios com notas no cabeçalho | opcional |
-| `<feature>/` | Artefatos do `--dev` (`estado.json`, `estado.md`, `spec.md`, `openapi.yaml`, `testes.md`) | opcional |
+| `<feature>/` | Artefatos do `--dev` (`estado.json`, `estado.md`, `spec.md`, `openapi.yaml`, `ameacas.md`, `testes.md`) | opcional |
 | `imports-proibidos.txt` / `imports-permitidos.txt` | Ajustes do gate de imports | sim |
 
 Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
@@ -174,7 +208,11 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 |---|---|
 | `check-imports.sh [dir...]` | Gate da regra de dependência (Python, TS/JS, Go, Java/Kotlin). 0 aprovado, 1 reprovado, 3 sem camadas |
 | `check-openapi.py <arquivo>` | Gate do contrato: segurança, `problem+json`, paginação, 2xx. 0 aprovado, 1 reprovado, 2 inválido |
-| `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status) e `relatorio` (resumo da trilha: gates reprovados por etapa, aprovações, bloqueios, duração). 0 ok, 1 recusado, 2 uso inválido |
+| `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, revisar, descongelar, pedir-aprovacao, aprovar, pular, voltar, avancar, status), `relatorio` (resumo da trilha) e `statusline`. 0 ok, 1 recusado, 2 uso inválido |
+| `memoria.py ler\|adicionar\|onde` | Memória em três níveis: organização (`~/.sentinela/org.md`), time (`.sentinela/time.md`) e projeto (`.sentinela/aprendizados.md`) |
+| `codekb.py gerar\|status\|grafo` | Base de conhecimento do repositório e **deriva arquitetural**: dependências novas entre módulos desde a última base. `status`: 0 atual, 1 desatualizada, 2 ausente |
+| `adr.py pasta\|lista\|novo\|status` | ADRs: detecta a pasta e o estilo de nome, numera sem reutilizar, aplica o modelo, mantém o `index.md` e marca substituídos |
+| `ponte-aidlc.py detectar\|requisitos\|cobertura` | Lê o AI-DLC do projeto (`aidlc/`): requisitos aprovados (FR, NFR, US, AC), GAP/ORPHAN do `traceability.json` e ids sem teste. Só leitura |
 | `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
 | `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
 | `papeis.py menu\|lista\|resolver\|salvar\|salvo\|verificacoes` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts, validações do `--dev` e catálogo de verificações. `menu` gera as perguntas do seletor |
@@ -186,7 +224,7 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `check-workflows.py [pasta]` | Segurança do GitHub Actions: `pull_request_target` com código do PR, injeção em `run:`, permissões, actions sem SHA (requer PyYAML) |
 | `check-secrets.py [caminhos]` | Segredos versionados nos arquivos rastreados, com valores mascarados (complementa o gitleaks, que cobre o histórico) |
 | `perfil.py ler\|salvar\|apagar` | Perfil de mentoria do steering (`~/.mentor-agent/profile.json`: `user_name`, `agent_name`, `dynamic`). Nomes validados (1 a 40 caracteres) |
-| `check-trace.py .sentinela/<feature>` | Gate de rastreabilidade: requisito (`R1`) → critério (`CA1 (R1)`) → teste no `testes.md`. 0 aprovado, 1 reprovado, 2 spec sem IDs |
+| `check-trace.py .sentinela/<feature> [--spec]` | Gate de rastreabilidade: requisito (`R1`) e não funcional com meta (`RNF1`) → critério (`CA1 (R1)`) → teste no `testes.md`; rota do `openapi.yaml` sem requisito reprova; afirmação do diagnóstico sem origem e suposições viram aviso. `--spec` confere só o spec (etapas 2 e 3). 0 aprovado, 1 reprovado, 2 spec sem IDs |
 | `changed-files.sh [base]` | Arquivos alterados para `--diff` |
 | `doctor.sh` | Diagnóstico: dependências (`python3`, `jq`, PyYAML, `git`), instalações desatualizadas ou duplicadas (plugin, manual, Kiro) e estado do projeto (`.gitignore`, marcador vencido, trilha, `ignore.yml` vencido). 0 ok, 1 falha |
 | `block-db.sh` | Hook PreToolUse que bloqueia acesso a banco |
@@ -249,7 +287,7 @@ claude plugin eval . --case auditoria-completa --scaffold --allow-tools Bash Wri
 .claude-plugin/        plugin.json e marketplace.json
 agents/sentinela.md    o agente (modos, ordem das etapas, relatório)
 hooks/hooks.json       hooks: bloqueio de banco, bloqueio de escrita no --dev, registro de resposta do usuário
-skills/                27 skills; skills/sentinela/ tem o atalho, scripts/ e references/
+skills/                33 skills; skills/sentinela/ tem o atalho, scripts/ e references/
 evals/                 fixture com defeitos plantados e casos de eval
 tests/                 testes dos scripts e hooks (pytest)
 examples/              workflow de CI

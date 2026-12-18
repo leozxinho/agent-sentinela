@@ -86,12 +86,16 @@
       "skills_extra": [
         "verificar-impacto",
         "pr-review",
-        "debug-socratico"
+        "debug-socratico",
+        "base-de-conhecimento",
+        "requisitos-nfr"
       ],
       "scripts": [
         "changed-files.sh",
         "check-openapi-diff.py",
-        "check-secrets.py"
+        "check-secrets.py",
+        "codekb.py",
+        "memoria.py"
       ],
       "dev_validacao": [
         "security-auditor"
@@ -111,12 +115,21 @@
         "clean-arch",
         "clean-arch-enforcer",
         "design-api",
-        "grill-me"
+        "grill-me",
+        "revisor-independente",
+        "registrar-decisao",
+        "modelagem-ameacas",
+        "requisitos-nfr",
+        "revisao-well-architected",
+        "base-de-conhecimento"
       ],
       "scripts": [
         "check-imports.sh",
         "check-openapi.py",
-        "check-openapi-diff.py"
+        "check-openapi-diff.py",
+        "codekb.py",
+        "adr.py",
+        "ponte-aidlc.py"
       ],
       "dev_validacao": [
         "clean-arch-enforcer"
@@ -138,7 +151,9 @@
         "backend-tdd",
         "design-api",
         "cv-pipeline-architect",
-        "verificar-impacto"
+        "verificar-impacto",
+        "modelagem-ameacas",
+        "requisitos-nfr"
       ],
       "scripts": [
         "check-openapi.py",
@@ -204,12 +219,14 @@
       ],
       "skills_extra": [
         "backend-tdd",
-        "debug-socratico"
+        "debug-socratico",
+        "requisitos-nfr"
       ],
       "scripts": [
         "check-trace.py",
         "changed-files.sh",
-        "check-i18n.py"
+        "check-i18n.py",
+        "ponte-aidlc.py"
       ],
       "dev_validacao": [
         "test-coverage-auditor"
@@ -226,7 +243,10 @@
         3,
         6
       ],
-      "skills_extra": [],
+      "skills_extra": [
+        "revisao-well-architected",
+        "requisitos-nfr"
+      ],
       "scripts": [
         "doctor.sh",
         "check-workflows.py",

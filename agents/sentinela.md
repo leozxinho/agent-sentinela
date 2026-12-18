@@ -79,7 +79,7 @@ O número identifica a etapa; a **ordem de execução** é: **0 → 9 → 8 → 
 | 6 | Performance | performance-auditor (+ `cv-pipeline-architect --review` se houver visão computacional) | há banco, I/O intenso, concorrência, inferência ou alto volume |
 | 7 | Observabilidade e resiliência | observability-auditor | serviço, API, worker ou daemon (não para biblioteca ou script) |
 | 8 | Complexidade desnecessária | anti-overengineering | sempre, exceto scripts de 1 ou 2 arquivos |
-| 9 | Arquitetura | architecture-auditor + clean-arch (só diagnóstico e diagramas) + `check-imports.sh` se houver camadas | sempre, exceto scripts de 1 ou 2 arquivos |
+| 9 | Arquitetura | architecture-auditor + clean-arch (só diagnóstico e diagramas) + `check-imports.sh` se houver camadas; com a área Arquiteto, também `revisao-well-architected` (serviço implantável), `modelagem-ameacas` (se não há modelo de ameaças e o sistema tem dados sensíveis ou vários tenants) e `requisitos-nfr` (se não há metas medíveis) | sempre, exceto scripts de 1 ou 2 arquivos |
 | 10 | Frontend | frontend-auditor | há código de interface no navegador |
 | 11 | SEO | seo | o projeto gera páginas públicas indexáveis |
 | 12 | UX e usabilidade | ux-auditor | há telas ou componentes de interface |
@@ -88,10 +88,12 @@ O número identifica a etapa; a **ordem de execução** é: **0 → 9 → 8 → 
 Motivo da ordem: arquitetura e engenharia primeiro. Estrutura e simplicidade (9 e 8) e contratos (4) mostram as causas; resiliência (7), estratégia de testes (5) e entrega (13) mostram se o sistema é provado e operável. Só depois vêm regressões, bugs, segurança e performance no código (1, 2, 3, 6), já lidos à luz da estrutura (um bug repetido pode ser sintoma de fronteira errada), e por fim frontend, UX e SEO.
 
 ### Etapa 0: Contextualização
-- Execute `project-orchestrator`: stack, comandos de build/lint/type-check/testes, assinaturas e skills a usar.
+- **Base de conhecimento** (skill `base-de-conhecimento`): `python3 $S/codekb.py status`. Atual: leia `.sentinela/codekb/arquitetura.md` e `inventario.md` em vez de explorar o projeto. Desatualizada: atualize só o que mudou; cada "DERIVA" (dependência nova entre módulos) entra na etapa 9 como candidata a achado. Ausente: gere (escrever em `.sentinela/` é permitido na auditoria).
+- Execute `project-orchestrator` a partir da base: stack, comandos de build/lint/type-check/testes, assinaturas e skills a usar.
+- **AI-DLC**: `python3 $S/ponte-aidlc.py detectar`. Se houver intents, a auditoria inclui **conformidade com o que foi aprovado lá**: `ponte-aidlc.py cobertura` (GAP/ORPHAN = achado de engenharia HIGH; requisito aprovado sem teste = MEDIUM) e confira a arquitetura entregue contra os componentes e unidades do AI-DLC.
 - Leia CLAUDE.md, README e arquivos de pendências; siga as regras do projeto.
 - `git status` e `git log --oneline -10`.
-- Leia `.sentinela/aprendizados.md` e `.sentinela/ignore.yml` (se existirem) e o cabeçalho do último relatório do mesmo modo em `.sentinela/auditorias/`.
+- Leia a memória (`python3 $S/memoria.py ler`: organização, time e projeto), `.sentinela/ignore.yml` (se existir), os ADRs (`python3 $S/adr.py lista`) e o cabeçalho do último relatório do mesmo modo em `.sentinela/auditorias/`.
 - Rode a suíte de testes uma vez como linha de base (testes que dependem de banco: não rode; registre).
 
 ## Auditoria incremental (`--diff [base]`)
@@ -126,6 +128,7 @@ CRITICAL de código explorável aparece também numa linha "Corrigir já" acima 
 Até 5 correções de menor esforço e maior ganho.
 
 ### 4. Melhorias de arquitetura para decisão do usuário
+Antes de apresentar, passe as propostas pela skill `revisor-independente` (checklist "Proposta de arquitetura"); NÃO PRONTO, ajuste; pendências após 3 rodadas, mostre-as junto. Se o usuário escolher uma, ofereça registrá-la como ADR (skill `registrar-decisao`), contradizendo ADR aceito só com `--substitui`.
 Só quando `propostas_arquitetura` for verdadeiro (papel Arquiteto escolhido); senão, omita a seção e diga numa linha que as propostas vêm com a área Arquiteto. Apresente **no máximo 2 propostas**, as de maior impacto (no modo incremental, só se a mudança introduziu o problema). Para cada uma:
 - **Problema atual**, com evidência (arquivos, imports, fluxo).
 - **Proposta**: exemplo concreto curto (antes → depois, estrutura de pastas ou trecho de código).
@@ -145,7 +148,7 @@ Termine perguntando ao usuário qual proposta ele quer seguir. **Não implemente
 ### Salvar e encerrar
 Salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md` com o cabeçalho YAML de regras-comuns e informe o caminho. Registre na trilha: `python3 $S/estado.py evento auditoria "<modo> nota=<nota> arquivo=<caminho>"`. Depois, `rm -f .sentinela/ativo`.
 
-Se o usuário apontar um falso positivo ou um padrão do projeto que a auditoria não conhecia, proponha o registro em `.sentinela/aprendizados.md` (regras-comuns, seção Aprendizados).
+Se o usuário apontar um falso positivo ou um padrão do projeto que a auditoria não conhecia, proponha o registro na memória, dizendo o nível (projeto, time ou organização; regras-comuns, seção Memória).
 
 ## Aplicar correções (somente se o pedido contiver `--fix`)
 - Exija git limpo (fora de `.sentinela/`); se não estiver, avise e pare.

@@ -25,6 +25,7 @@ Scripts do sentinela (`$S`): `{{SCRIPTS}}`.
 - Erro, stack trace ou teste falhando: `debug-socratico`.
 - Revisão de código, diff ou pré-PR: `pr-review` (auditoria completa com nota: `/sentinela --diff`).
 - Retrospectiva, resumo do dia ou evolução: `caderno-evolucao`.
+- Decisão de arquitetura difícil de reverter: `registrar-decisao` (com o seu consentimento). Desenho com dados sensíveis: `modelagem-ameacas`. Meta vaga ("rápido", "escalável"): `requisitos-nfr`.
 - Auditoria, `--fix` ou `--dev`: agente sentinela (`/sentinela`); dentro dele vale o fluxo do agente.
 
 ## 4. Regras que valem sempre

@@ -1,7 +1,7 @@
 ---
 name: dev-pipeline
-description: Orquestra a ordem obrigatória de execução das skills para novas features (máquina de estados com quality gates, aplicada por script e hooks, com trilha de auditoria) - perfis feature, express, bugfix e refactor; diagnóstico, desafio do escopo, contrato de API, modelagem limpa, testes primeiro, implementação (incluindo visão computacional) e validação final de testes, arquitetura e segurança. Cada etapa gera um artefato que alimenta a próxima e bloqueia o avanço se o critério falhar. Use para criar ou alterar features com segurança.
-argument-hint: "<descrição da feature> [--perfil=feature|express|bugfix|refactor] [--from=<etapa>]"
+description: Orquestra a ordem obrigatória de execução das skills para novas features (máquina de estados com quality gates, aplicada por script e hooks, com trilha de auditoria, revisão independente com artefatos congelados e volta controlada) - perfis feature, express, bugfix, refactor, security-patch e infra; diagnóstico, desafio do escopo, contrato de API, modelagem limpa, testes primeiro, implementação (incluindo visão computacional) e validação final de testes, arquitetura e segurança. Cada etapa gera um artefato que alimenta a próxima e bloqueia o avanço se o critério falhar. Use para criar ou alterar features com segurança.
+argument-hint: "<descrição da feature> [--perfil=feature|express|bugfix|refactor|security-patch|infra] [--from=<etapa>]"
 ---
 
 # Dev Pipeline (orquestrador de sequência)
@@ -22,6 +22,10 @@ Escolha o perfil pelo pedido (`--perfil=`); sem flag, proponha um na Etapa 1 e c
 | `express` | 1 4 5 6 | feature trivial: 1 ou 2 arquivos, sem contrato público, sem dados novos | spec curto escrito na Etapa 1 |
 | `bugfix` | 1 4 5 6 | defeito conhecido | Etapa 1 reproduz o bug e escreve o spec com o comportamento esperado; Etapa 4 só escreve o teste que reproduz o bug (sem modelagem) |
 | `refactor` | 1 4 5 6 | mudar estrutura sem mudar comportamento | Etapa 4 escreve testes de caracterização que **passam** antes da mudança (o gate B inverte: verdes, não vermelhos); nada de comportamento novo |
+| `security-patch` | 1 4 5 6 | responder a uma vulnerabilidade ou CVE | Etapa 1: entender o código afetado, a ameaça (STRIDE só do fluxo afetado, skill `modelagem-ameacas`) e o que o patch precisa garantir; Etapa 4: teste que reproduz a exploração (vermelho) + revisão independente; Etapa 6: `security-auditor` no fluxo inteiro, não só no diff |
+| `infra` | 1 2 4 5 6 | mudança de infraestrutura (IaC, CI/CD, deploy, observabilidade) | Etapa 2 é o **desenho de infraestrutura** (skills `requisitos-nfr` e `revisao-well-architected`; rollback e RTO/RPO) com revisão independente; Etapa 4: testes de política e validação estática (`terraform validate`, `checkov`, `check-workflows.py`, nada aplicado); Etapa 6: `devops-auditor` |
+
+Etapas com **revisão independente** (skill `revisor-independente`): feature 3 e 4; infra 2 e 4; security-patch 4. Ordem dentro da etapa: gate → revisão (`estado.py revisar`) → pedido de aprovação (quando houver) → avançar. Depois da revisão PRONTO os artefatos ficam **congelados** (hook): não edite; mudanças só via `estado.py descongelar` quando o usuário pedir. Revisão com pendências após 3 rodadas exige aprovação do usuário mesmo na etapa 4.
 
 Perfil errado para o pedido (ex.: express em feature com rota nova): pare e proponha outro.
 
@@ -31,33 +35,38 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
    - Fim de cada etapa: rode o gate; resultado com `estado.py gate <slug> ok|falhou "<detalhe>"`. Na terceira falha o script marca BLOQUEADA: **pare** e reporte.
    - Etapas 1, 2 e 3: `estado.py pedir-aprovacao <slug> "<o que aprovar>"`, pergunte ao usuário e **espere a resposta**. Depois `estado.py aprovar <slug> "<resumo da resposta>"`. O script só aceita se houve resposta do usuário depois do pedido (registrada por hook). Sem os hooks (instalação manual ou atalho `/sentinela` do Kiro), use `--nao-verificada` **só depois da resposta real do usuário**; isso fica marcado na trilha e deve aparecer no relatório final. Pedido de mudança: ajuste, rode o gate e peça de novo.
    - Avanço: `estado.py avancar <slug>`. Etapa 3 sem HTTP: `estado.py pular <slug> 3 "<motivo>"`.
+   - **Volta controlada**: quando a causa raiz de uma falha está numa etapa anterior (teste da Etapa 6 falha por erro de implementação; a implementação mostra que a modelagem está errada), `estado.py voltar <slug> 5|4 "<causa raiz>"`. No máximo 3 voltas por feature; a quarta bloqueia. Não "conserte" mudando testes ou portas para caber.
+   - Linha de status (Claude Code): `estado.py statusline` mostra a feature e a etapa (configuração no README).
 2. Nunca escreva código do projeto antes da Etapa 4; nas Etapas 1 a 3 escreva só em `.sentinela/<slug>/`. Com o plugin, um hook bloqueia a escrita fora de `.sentinela/` nessas etapas. Código de produção (além de tipos, portas e esqueleto) só na Etapa 5.
 3. Etapas condicionais são decididas pelo diagnóstico da Etapa 1, não por suposição.
 4. Artefatos ficam em `.sentinela/<slug>/` (slug curto da feature). Sugira ignorar `.sentinela/ativo`, `.sentinela/atual` e `.sentinela/turno-usuario` no `.gitignore`; não edite o `.gitignore` sem perguntar.
 5. `.sentinela/<slug>/estado.md` guarda o que o script não guarda: diagnóstico, decisões e pendências. Atualize ao fim de cada etapa.
 6. Trilha de auditoria: `.sentinela/audit.jsonl` (só acréscimo) recebe início, gates, pedidos e aprovações, bloqueios de banco e de escrita. Não edite nem apague.
-7. Aprendizados: leia `.sentinela/aprendizados.md` na Etapa 1. Quando o usuário corrigir algo num gate de aprovação que valha para outras features, registre (ver regras-comuns, seção Aprendizados).
+7. Memória: leia `python3 $S/memoria.py ler` na Etapa 1 (organização, time e projeto; o mais específico vence, exceto `[obrigatório]` da organização). Quando o usuário corrigir algo num gate de aprovação que valha para outras features, proponha a regra e o nível (regras-comuns, seção Memória).
 8. Nunca faça commit; não use comandos git destrutivos.
 9. Siga `../sentinela/references/regras-comuns.md`. Sem acesso a banco, nem de teste (seção Banco de dados): persistência só com fakes do repositório ou mocks da sessão/driver. Nada de migrações nem seeds.
 10. Scripts dos gates em `../sentinela/scripts/` (chame de `$S`). Ao iniciar: `mkdir -p .sentinela && date +%s > .sentinela/ativo` (liga os bloqueios). Ao terminar ou ficar BLOQUEADA: `rm -f .sentinela/ativo`.
 
 ## Etapa 1: Diagnóstico e escopo
-- **Skill:** project-orchestrator (com a descrição da feature).
+- **Skill:** project-orchestrator (com a descrição da feature), partindo da **base de conhecimento** (skill `base-de-conhecimento`: `codekb.py status`; atual, leia em vez de explorar; desatualizada, atualize só o que mudou).
+- **AI-DLC**: se `python3 $S/ponte-aidlc.py detectar` encontrar intents, use os requisitos aprovados lá (`ponte-aidlc.py requisitos`) como fonte do spec, citando os ids (FR1, NFR2) nos `R`/`RNF`, em vez de reinterrogar o que já foi decidido.
+- **Requisitos não funcionais**: perfis feature e infra levantam as metas medíveis (skill `requisitos-nfr`) que mudam a arquitetura.
+- **Origem de cada afirmação**: no `estado.md`, seção "Diagnóstico", cada item termina com `[código: arq:linha]`, `[usuário]`, `[aprendizado]`, `[aidlc: id]` ou `[suposição]`. As suposições são mostradas ao usuário junto com o escopo.
 - **Linha de base do contrato** (se o projeto expõe HTTP): localize o contrato versionado (`openapi.yaml/json`). Se o framework gera o schema (FastAPI, NestJS) e ele não é versionado, exporte-o **agora, antes de qualquer mudança**, para `.sentinela/<slug>/contrato-base.json` (sem subir servidor nem acessar banco; ex.: `python -c "import json; from app.main import app; print(json.dumps(app.openapi()))"`). Se exportar exigir banco, registre "não validado (exige banco)".
 - **Artefato:** `estado.md` com o diagnóstico, o perfil e as skills selecionadas. Perfis express, bugfix e refactor: também o `spec.md` curto (formato da Etapa 2).
 - **Gate:** objetivo, perfil e arquivos afetados confirmados pelo usuário; comandos de teste identificados (ou ausência registrada); git com estado conhecido (`git status`).
 
 ## Etapa 2: Desafio da ideia
-- **Skill:** grill-me (só no perfil feature).
+- **Skill:** grill-me (perfil feature), com a varredura de `../sentinela/references/casos-de-canto.md` e os requisitos não funcionais. Perfil infra: desenho de infraestrutura (tabela de perfis).
 - **Entrada:** descrição + diagnóstico.
-- **Artefato:** `spec.md` com IDs rastreáveis: em Requisitos, `- R1: ...`; em Critérios de aceite, `- CA1 (R1): ...` (um critério pode citar vários requisitos).
-- **Gate:** todo requisito tem critério de aceite verificável (cada `R` citado por algum `CA`) e spec aprovado pelo usuário.
+- **Artefato:** `spec.md` com IDs rastreáveis: em Requisitos, `- R1: ...`; em Requisitos não funcionais, `- RNF1: <meta com número>; verificação: CAx`; em Critérios de aceite, `- CA1 (R1): ...` (um critério pode citar vários requisitos).
+- **Gate:** `python3 $S/check-trace.py .sentinela/<slug> --spec` com saída 0 (todo `R` com critério; todo `RNF` com número e verificação), casos de canto decididos e spec aprovado pelo usuário.
 
 ## Etapa 3: Contrato de API (condicional: feature expõe ou altera HTTP)
-- **Skill:** design-api.
+- **Skills:** design-api; depois `modelagem-ameacas` (quando a feature tem autenticação, dados sensíveis, uploads, pagamentos, integrações externas ou vários tenants); depois `revisor-independente` no contrato e no modelo de ameaças.
 - **Entrada:** `spec.md`.
-- **Artefato:** `openapi.yaml`.
-- **Gate:** `python3 $S/check-openapi.py .sentinela/<slug>/openapi.yaml` APROVADO (saída 0) e contrato aprovado pelo usuário. Avisos do script: mostre ao usuário junto com a tabela de rotas.
+- **Artefatos:** `openapi.yaml` (cada operação com `x-requisitos`) e, quando aplicável, `ameacas.md`. Mitigações de risco alto viram `R`/`CA` no `spec.md`.
+- **Gate:** `python3 $S/check-openapi.py .sentinela/<slug>/openapi.yaml` APROVADO, `check-trace.py .sentinela/<slug> --spec` com saída 0 (nenhuma rota sem requisito), revisão independente PRONTO (ou pendências mostradas) e contrato aprovado pelo usuário. Avisos do script: mostre ao usuário junto com a tabela de rotas.
 - Se a feature **altera rotas existentes**, diga ao usuário se haverá quebra de contrato para os clientes (campo removido, parâmetro novo obrigatório, tipo alterado). Quebra só com decisão explícita dele, registrada no `spec.md` em "Decisões" como `Quebra de contrato aceita: <MÉTODO> <rota> - <motivo>` (e, em geral, com nova versão da rota).
 
 ## Etapa 4: Modelagem (domínio, DTOs, portas) e testes vermelhos
@@ -67,11 +76,12 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
 - **Artefato:** arquivos de domínio/aplicação + testes; `testes.md` com uma linha por critério: `| CA1 | tests/test_x.py::test_y | caso |`. Cite o ID (`CA1`) no nome ou na docstring do teste.
 - **Gate A:** `bash $S/check-imports.sh <pastas de domínio e aplicação>` com saída 0 (nenhum import de framework, ORM, HTTP, IA ou leitura de ambiente). Saída 3 (projeto sem camadas): passe a pasta do módulo da feature onde ficam os tipos e o caso de uso.
 - **Gate B:** testes novos rodam e **falham pelo motivo certo** (comportamento ausente), sem erro de coleta/sintaxe.
+- **Revisão independente** da modelagem (fronteiras, direção das dependências, portas mínimas, um teste vermelho por critério) depois dos gates A e B: `estado.py revisar <slug> ...` com os arquivos de domínio, portas e testes.
 
 ## Etapa 5: Implementação
 - **Skill:** cv-pipeline-architect se o diagnóstico encontrou visão computacional/inferência; senão, implemente adapters, rotas e workers seguindo os padrões do projeto e as regras do clean-arch-enforcer.
 - Implemente nesta ordem: caso de uso → adapters (implementando as portas da Etapa 4) → rotas/workers → composição.
-- Não altere portas nem testes da Etapa 4 para "caber" na implementação. Se o design estiver errado, volte à Etapa 4, explique e reavalie o gate.
+- Não altere portas nem testes da Etapa 4 para "caber" na implementação. Se o design estiver errado: `estado.py voltar <slug> 4 "<causa>"`, explique ao usuário e refaça a modelagem (com nova revisão).
 - **Gate:** build, lint e type-check do projeto passam (os que existirem).
 
 ## Etapa 6: Testes verdes e validação final
@@ -84,7 +94,10 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
   - rotas implementadas conferem com `openapi.yaml` (métodos, status, schemas de erro); se o framework gera o schema (FastAPI, NestJS), exporte-o e rode `check-openapi.py` nele também;
   - **sem quebra de contrato não aceita**: `python3 $S/check-openapi-diff.py <contrato versionado> [base]` ou, com schema gerado, `python3 $S/check-openapi-diff.py <schema exportado agora> --base-arquivo .sentinela/<slug>/contrato-base.json`. Saída 1 só passa se cada rota com QUEBRA tiver `Quebra de contrato aceita` no `spec.md`; mostre os consumidores afetados (`api-consumers.yaml`);
   - nenhum comando bloqueado pelo hook de banco foi contornado;
-  - skills de `dev_validacao` das áreas escolhidas (ex.: `frontend-auditor`, `ux-auditor`, `devops-auditor`, `test-coverage-auditor`) rodadas sobre os arquivos da feature, sem CRITICAL ou HIGH aberto.
+  - skills de `dev_validacao` das áreas escolhidas (ex.: `frontend-auditor`, `ux-auditor`, `devops-auditor`, `test-coverage-auditor`) rodadas sobre os arquivos da feature, sem CRITICAL ou HIGH aberto;
+  - requisitos aprovados no AI-DLC, se houver: `python3 $S/ponte-aidlc.py cobertura` sem FALHA.
+- Falha cuja causa raiz está na implementação ou na modelagem: `estado.py voltar` (não corrija testes para passar).
+- **Decisões estruturais** tomadas na feature (contrato novo, quebra de contrato aceita, padrão de integração, armazenamento): proponha registrá-las como ADR (skill `registrar-decisao`), com o consentimento do usuário.
 
 ## Relatório final
 ```
@@ -94,6 +107,9 @@ Rastreabilidade: <resumo de check-trace.py>
 Arquivos criados/alterados: <lista>
 Testes: <comando> -> <resultado>; cobertura dos módulos novos: <x% ou não medida>
 Gates: <lista com resultado>
+Revisões independentes: <etapa: veredito, rodadas, pendências>
+Voltas: <n>/3 (<de→para: causa>)
+Decisões registradas (ADR): <lista ou nenhuma>
 Trilha: .sentinela/audit.jsonl (<n> eventos desta feature)
 Pendências e riscos: <lista>
 Commit sugerido (Conventional Commits, pt-BR): <mensagem>

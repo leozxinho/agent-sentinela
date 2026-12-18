@@ -63,8 +63,12 @@ niveis: {arquitetura: 2, engenharia: 3, codigo: 5}
 Junto, grave `.sentinela/auditorias/AAAA-MM-DD-HHMM.achados.json`: lista de `{"id", "sev", "nivel", "arquivo", "linha", "mensagem"}` (`nivel`: arquitetura, engenharia ou codigo) com os achados confirmados (id do catálogo; achado fora do catálogo usa `<área>-extra`). Serve para `sarif.py` (code scanning) e para a evolução por verificação. Nunca coloque valor de segredo na mensagem.
 Antes de salvar, leia só o cabeçalho (até o segundo `---`) do relatório anterior **do mesmo modo** e mostre a evolução no resumo executivo: `Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`. Sem relatório anterior: "primeira auditoria". Não compare diff com completo. Áreas escolhidas diferentes: compare só as notas das áreas em comum e diga que a nota geral não é comparável. Com o `.achados.json` anterior, liste também os ids **resolvidos** (sumiram) e **recorrentes** (aparecem de novo), no máximo 5 de cada.
 
-## Aprendizados: `.sentinela/aprendizados.md`
-Regras do projeto aprendidas com o usuário, lidas no início de toda execução (Etapa 0 da auditoria, Etapa 1 do `--dev`).
+## Memória: organização, time e projeto
+Regras aprendidas com o usuário, lidas no início de toda execução (Etapa 0 da auditoria, Etapa 1 do `--dev`) com `python3 $S/memoria.py ler`:
+- **organização**: `~/.sentinela/org.md` (ou `$SENTINELA_ORG`), padrões seus ou da empresa em todo projeto; linha com `[obrigatório]` não é substituída pelos níveis abaixo.
+- **time**: `.sentinela/time.md`, práticas do time, versionado.
+- **projeto**: `.sentinela/aprendizados.md`, regras deste projeto.
+- Precedência: projeto > time > organização. Grave com `memoria.py adicionar <nível> "<regra>" [--secao]`, depois de o usuário confirmar a linha e o nível (na dúvida, projeto).
 - Registre quando o usuário corrigir algo que vale além do caso atual: falso positivo recorrente, padrão do projeto que a skill desconhecia, preferência de design recusada num gate.
 - Uma linha por regra: `- AAAA-MM-DD [área] regra (origem: gate da etapa N de <slug> | auditoria AAAA-MM-DD)`.
 - Antes de gravar, mostre a linha e confirme com o usuário. Não registre achados aceitos (isso é `ignore.yml`) nem decisões de uma feature só (isso é `estado.md`).
@@ -81,6 +85,10 @@ Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer s
 - `doctor.sh`: diagnóstico de dependências, instalações e estado de `.sentinela/`. Rode quando um hook não agir como esperado.
 - `estado.py`: máquina de estados e trilha do `--dev` (init, gate, pedir-aprovacao, aprovar, pular, avancar, status). Saída 0 ok, 1 recusado, 2 uso inválido.
 - `check-openapi-diff.py <contrato> [base] [--base-arquivo arq] [--json]`: quebra de contrato contra a base (merge-base, via git worktree) ou contra outro arquivo. Usa o `oasdiff` se instalado; senão, comparação interna. Lê `api-consumers.yaml` (lista de `rota` + `consumidores`) para dizer quem quebra. `--rota "<MÉTODO /path>"` filtra por rota. Saída 0 sem quebra, 1 quebra, 2 erro.
+- `memoria.py ler|adicionar|onde`: memória em três níveis (organização, time, projeto).
+- `codekb.py gerar|status|grafo`: base de conhecimento do repositório (`.sentinela/codekb/`) e deriva arquitetural entre execuções.
+- `adr.py pasta|lista|novo|status`: registros de decisão de arquitetura, com numeração e índice.
+- `ponte-aidlc.py detectar|requisitos|cobertura`: lê os artefatos aprovados no AI-DLC (`aidlc/`) e confere a entrega; só leitura.
 - `papeis.py menu|lista|resolver|salvar|salvo|verificacoes`: áreas escolhidas pelo usuário (`references/papeis.json`) resolvidas em etapas, skills, scripts e catálogo de verificações (`references/verificacoes/<área>.md`, 50 por área).
 - `varrer.py [--papeis X|--todos] [--diff [base]] [--json|--sarif ARQ] [--falhar-em SEV]`: aplica os padrões automáticos dos catálogos (`verificacoes/padroes.json` + `.sentinela/verificacoes/padroes.json` do projeto) e lista candidatos com arquivo:linha.
 - `aceitos.py validar|listar`: confere `.sentinela/ignore.yml` (motivo, expira, id ou area + regra).

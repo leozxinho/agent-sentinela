@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6.0
+
+Ideias do AI-DLC (awslabs/aidlc-workflows, MIT-0) adaptadas, com foco em arquitetura e engenharia antes do código.
+
+- **Revisão independente** (skill `revisor-independente`): um subagente que não escreveu o artefato revisa contrato, modelo de ameaças, modelagem, desenho de infraestrutura e propostas de arquitetura, sem ver o raciocínio de quem escreveu; até 3 rodadas, veredito PRONTO/NÃO PRONTO. `estado.py revisar` registra e exige a revisão nas etapas de desenho (feature: 3 e 4; infra: 2 e 4; security-patch: 4); pendências após 3 rodadas exigem aprovação do usuário.
+- **Congelamento**: depois da revisão, `estado.py` guarda o hash dos artefatos; o hook bloqueia editá-los e o avanço é recusado se mudarem. `estado.py descongelar` quando o usuário pedir mudança.
+- **Volta controlada**: `estado.py voltar <slug> 4|5 "<causa>"`, no máximo 3 por feature.
+- **Perfis** `security-patch` (1 4 5 6) e `infra` (1 2 4 5 6).
+- **Linha de status**: `estado.py statusline` (feature, etapa, aguardando aprovação, congelado).
+- **ADR**: skill `registrar-decisao` e `adr.py` (pasta e estilo detectados, numeração sem reuso, índice, substituição).
+- **Modelagem de ameaças STRIDE** (skill `modelagem-ameacas`, `ameacas.md` na etapa 3), **requisitos não funcionais medíveis** (skill `requisitos-nfr`, `RNF` no spec) e **revisão Well-Architected** (skill `revisao-well-architected`).
+- **Base de conhecimento do repositório**: skill `base-de-conhecimento` e `codekb.py` (inventário, dependências entre módulos, rotas; `status` mostra a deriva arquitetural desde a última base).
+- **Casos de canto**: `references/casos-de-canto.md`, varrido pelo `grill-me` (cada condição vira critério, suposição ou fora de escopo).
+- **Rastreabilidade**: `check-trace.py` reprova RNF sem número ou verificação e rota do OpenAPI sem `x-requisitos`; avisa afirmação do diagnóstico sem origem e conta suposições; `--spec` para as etapas 2 e 3.
+- **Memória em três níveis**: `memoria.py` (organização, time, projeto; `[obrigatório]` da organização não é substituído).
+- **Ponte com o AI-DLC**: `ponte-aidlc.py detectar|requisitos|cobertura` lê `aidlc/` (só leitura): requisitos aprovados viram fonte do spec e a auditoria confere GAP/ORPHAN e ids sem teste.
+
 ## 2.5.0
 
 - **Arquitetura e engenharia antes de código**: todo achado tem nível (arquitetura, engenharia, código); ordem de execução 0 → 9 → 8 → 4 → 7 → 5 → 13 → 1 → 2 → 3 → 6 → 10 → 12 → 11; sintomas repetidos viram um achado na causa; relatório com "2a. Arquitetura e engenharia" antes de "2b. Código", visão estrutural sempre no resumo e peso dobrado para arquitetura, simplicidade, testes e observabilidade na nota geral. Exceção: falha de código explorável continua no topo. `pr-review` e o steering seguem a mesma ordem.

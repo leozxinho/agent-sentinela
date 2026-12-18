@@ -26,8 +26,9 @@ Resuma em 3 linhas: problema, quem usa, resultado esperado. Se não der para res
 - **Reuso**: já existe algo no projeto ou em dependência atual que faz isso?
 - **Dados**: origem, volume, formato, retenção, dados pessoais (LGPD), consistência.
 - **Contratos**: quem consome? Precisa ser retrocompatível? Versionamento?
-- **Casos de borda**: vazio, duplicado, concorrente, muito grande, timeout, dependência fora do ar, entrada maliciosa.
+- **Casos de canto**: não pergunte um por um. Varra cada componente contra `../sentinela/references/casos-de-canto.md` (passos 1 a 5 de lá): cada condição aplicável vira critério de aceite, suposição com motivo ou fora de escopo. Pergunte só o que você não tem como saber.
 - **Segurança**: quem pode chamar, sobre quais dados (tenant/dono), o que um atacante ganharia.
+- **Qualidade medível**: latência, disponibilidade, volume, recuperação, custo: metas com número (skill `requisitos-nfr`). "Rápido" não é requisito.
 - **Operação**: como observar (logs, métricas), como reverter, custo de infraestrutura.
 - **Complexidade**: abstração, fila, cache, microserviço ou padrão sem necessidade atual? (ver anti-overengineering)
 - **Teste**: como provar que funciona? Qual critério de aceite?
@@ -44,8 +45,10 @@ Depois das respostas do usuário, produza o spec (no pipeline, salve em `.sentin
 # <feature>
 ## Objetivo
 ## Fora de escopo
-## Requisitos (numerados, verificáveis)
-## Casos de borda e erros
+## Requisitos (numerados, verificáveis: - R1: ...)
+## Requisitos não funcionais (- RNF1: meta com número; verificação: CAx ou "não validado (motivo)")
+## Casos de canto (condição -> CA, suposição com motivo ou fora de escopo)
+## Suposições (confirmadas ou a confirmar pelo usuário)
 ## Decisões e alternativas descartadas (com motivo)
 ## Riscos e mitigação
 ## Critérios de aceite (viram testes)

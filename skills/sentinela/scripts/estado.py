@@ -5,22 +5,27 @@ O avanço entre etapas é decidido por este script, não pelo modelo: uma etapa 
 gate aprovado e, nas etapas com aprovação, com uma resposta do usuário registrada DEPOIS do pedido.
 
 Uso (na raiz do projeto):
-  estado.py init <slug> [--perfil feature|express|bugfix|refactor] [--from N]
+  estado.py init <slug> [--perfil feature|express|bugfix|refactor|security-patch|infra] [--from N]
   estado.py status [slug]
   estado.py gate <slug> ok|falhou "<detalhe>"
   estado.py pedir-aprovacao <slug> "<o que o usuário deve aprovar>"
   estado.py aprovar <slug> "<resumo da resposta do usuário>" [--nao-verificada]
   estado.py pular <slug> <etapa> "<motivo>"        (só etapas condicionais)
   estado.py avancar <slug>
+  estado.py revisar <slug> pronto|nao-pronto "<resumo>" <artefato> [...]   (revisão independente; congela os artefatos)
+  estado.py descongelar <slug> "<motivo>"          (usuário pediu mudanças: descarta a revisão da etapa)
+  estado.py voltar <slug> <etapa> "<causa raiz>"   (volta controlada para 4 ou 5; no máximo 3 por feature)
   estado.py bloquear <slug> "<motivo>"
   estado.py evento <tipo> "<detalhe>"               (registro livre na trilha)
   estado.py relatorio [slug]                        (resumo da trilha: gates, aprovações, bloqueios, duração)
   estado.py hook-turno                              (hook: marca resposta do usuário; lê o payload no stdin)
+  estado.py statusline                              (linha de status do Claude Code; lê o payload no stdin)
 
 Arquivos: .sentinela/<slug>/estado.json, .sentinela/atual (feature em andamento),
 .sentinela/turno-usuario (hora da última resposta do usuário), .sentinela/audit.jsonl (só acréscimo).
 Saída: 0 ok | 1 recusado (motivo no stdout) | 2 uso inválido.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -36,8 +41,15 @@ PERFIS = {
     "express": [1, 4, 5, 6],
     "bugfix": [1, 4, 5, 6],
     "refactor": [1, 4, 5, 6],
+    "security-patch": [1, 4, 5, 6],
+    "infra": [1, 2, 4, 5, 6],
 }
+# Etapas com revisão independente (revisor que não produziu o artefato), por perfil.
+REVISAO = {"feature": {3, 4}, "infra": {2, 4}, "security-patch": {4}}
 MAX_TENTATIVAS = 3
+MAX_RODADAS = 3
+MAX_VOLTAS = 3
+VOLTAS_PERMITIDAS = {4, 5}
 RAIZ = ".sentinela"
 
 
@@ -91,6 +103,39 @@ def exigir_andamento(e):
         sair(f"RECUSADO: feature '{e['slug']}' está {e['status'].upper()}.")
 
 
+def precisa_revisao(e, n=None):
+    return (n or e["atual"]) in REVISAO.get(e["perfil"], set())
+
+
+def hash_arquivo(caminho_arq):
+    try:
+        with open(caminho_arq, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def revisao_valida(e):
+    """None se a revisão da etapa atual está em dia; senão, o motivo da recusa."""
+    if not precisa_revisao(e):
+        return None
+    rev = etapa_atual(e).get("revisao")
+    if not rev:
+        return f"etapa {e['atual']} exige revisão independente (estado.py revisar)."
+    if rev["veredito"] == "nao-pronto":
+        return (f"revisão da etapa {e['atual']} NÃO PRONTO (rodada {rev['rodadas']}/{MAX_RODADAS}): "
+                "corrija, rode o gate e revise de novo.")
+    mudaram = [a for a, h in rev["arquivos"].items() if hash_arquivo(a) != h]
+    if mudaram:
+        return f"artefato mudou depois da revisão ({', '.join(mudaram)}): revise de novo."
+    return None
+
+
+def exige_aprovacao(e):
+    et = etapa_atual(e)
+    return e["atual"] in COM_APROVACAO or (et.get("revisao") or {}).get("veredito") == "pendencias"
+
+
 def mostrar(e):
     marca = {"aprovada": "✔", "pulada": "PULADA", "pendente": "·", "em_andamento": "▶"}
     partes = []
@@ -107,9 +152,13 @@ def mostrar(e):
         falta = []
         if et.get("gate") != "ok":
             falta.append(f"gate ({et.get('gate') or 'não avaliado'}, tentativas {et['tentativas']}/{MAX_TENTATIVAS})")
-        if e["atual"] in COM_APROVACAO and not et.get("aprovado_em"):
+        if precisa_revisao(e) and revisao_valida(e):
+            falta.append("revisão independente")
+        if exige_aprovacao(e) and not et.get("aprovado_em"):
             falta.append("aprovação do usuário" + (" (pedida)" if et.get("pedido_em") else ""))
         print(f"Atual: {e['atual']} {ETAPAS[e['atual']]}  Falta: {', '.join(falta) or 'nada (rode avancar)'}")
+    if e.get("voltas"):
+        print(f"Voltas: {len(e['voltas'])}/{MAX_VOLTAS} (" + "; ".join(f"{v['de']}→{v['para']}" for v in e["voltas"]) + ")")
 
 
 def cmd_init(args):
@@ -196,11 +245,14 @@ def cmd_pedir(args):
         sair(__doc__, 2)
     e = carregar(args[0])
     exigir_andamento(e)
-    if e["atual"] not in COM_APROVACAO:
+    if not exige_aprovacao(e):
         sair(f"RECUSADO: etapa {e['atual']} não tem aprovação do usuário.")
     et = etapa_atual(e)
     if et.get("gate") != "ok":
         sair("RECUSADO: aprove o gate da etapa antes de pedir aprovação ao usuário.")
+    motivo = revisao_valida(e)
+    if motivo:
+        sair(f"RECUSADO: {motivo}")
     et["pedido_em"] = time.time()
     et.pop("aprovado_em", None)
     salvar(e)
@@ -227,6 +279,9 @@ def cmd_aprovar(args):
         sair("RECUSADO: rode pedir-aprovacao antes.")
     if not sem_hook and ultimo_turno() <= et["pedido_em"]:
         sair("RECUSADO: não há resposta do usuário depois do pedido. Pergunte e espere a resposta.")
+    motivo = revisao_valida(e)
+    if motivo:
+        sair(f"RECUSADO: {motivo}")
     et["aprovado_em"] = time.time()
     et["verificada"] = not sem_hook
     salvar(e)
@@ -274,13 +329,99 @@ def cmd_avancar(args):
     et = etapa_atual(e)
     if et.get("gate") != "ok":
         sair(f"RECUSADO: gate da etapa {e['atual']} não aprovado.")
-    if e["atual"] in COM_APROVACAO and not et.get("aprovado_em"):
-        sair(f"RECUSADO: etapa {e['atual']} exige aprovação do usuário (pedir-aprovacao, resposta, aprovar).")
+    motivo = revisao_valida(e)
+    if motivo:
+        sair(f"RECUSADO: {motivo}")
+    if exige_aprovacao(e) and not et.get("aprovado_em"):
+        sair(f"RECUSADO: etapa {e['atual']} exige aprovação do usuário (pedir-aprovacao, resposta, aprovar)."
+             + (" A revisão terminou com pendências: mostre-as ao usuário." if e["atual"] not in COM_APROVACAO else ""))
     et["status"] = "aprovada"
     anterior = e["atual"]
     proxima(e)
     salvar(e)
     auditar("concluida" if e["status"] == "concluida" else "avancou", e["slug"], anterior)
+    mostrar(e)
+
+
+def cmd_revisar(args):
+    if len(args) < 4 or args[1] not in ("pronto", "nao-pronto"):
+        sair(__doc__, 2)
+    e = carregar(args[0])
+    exigir_andamento(e)
+    if not precisa_revisao(e):
+        sair(f"RECUSADO: etapa {e['atual']} não tem revisão independente no perfil {e['perfil']}.")
+    et = etapa_atual(e)
+    if et.get("gate") != "ok":
+        sair("RECUSADO: aprove o gate da etapa antes da revisão.")
+    resumo, arquivos = args[2], args[3:]
+    hashes = {}
+    for a in arquivos:
+        a = os.path.normpath(a)
+        if a.startswith("..") or os.path.isabs(a):
+            sair(f"RECUSADO: artefato fora do projeto: {a}", 2)
+        h = hash_arquivo(a)
+        if not h:
+            sair(f"RECUSADO: artefato não encontrado: {a}", 2)
+        hashes[a] = h
+    anterior = et.get("revisao") or {}
+    rodadas = anterior.get("rodadas", 0) + 1
+    veredito = args[1]
+    if veredito == "nao-pronto" and rodadas >= MAX_RODADAS:
+        veredito = "pendencias"
+    et["revisao"] = {"veredito": veredito, "rodadas": rodadas, "resumo": resumo, "arquivos": hashes,
+                     "em": time.time()}
+    et.pop("aprovado_em", None)
+    et.pop("pedido_em", None)
+    salvar(e)
+    auditar(f"revisao_{veredito.replace('-', '_')}", e["slug"], e["atual"], f"rodada {rodadas}: {resumo}")
+    if veredito == "pronto":
+        print(f"Revisão PRONTO. Artefatos congelados até a etapa avançar: {', '.join(hashes)}.")
+    elif veredito == "pendencias":
+        print(f"Revisão com PENDÊNCIAS após {MAX_RODADAS} rodadas. Artefatos congelados. Mostre as pendências ao "
+              "usuário e peça aprovação (pedir-aprovacao) antes de avançar.")
+    else:
+        print(f"Revisão NÃO PRONTO (rodada {rodadas}/{MAX_RODADAS}). Corrija os apontamentos, rode o gate e revise de novo.")
+
+
+def cmd_descongelar(args):
+    if len(args) < 2:
+        sair(__doc__, 2)
+    e = carregar(args[0])
+    exigir_andamento(e)
+    et = etapa_atual(e)
+    if not et.get("revisao"):
+        sair("Nada a descongelar: a etapa não tem revisão.", 0)
+    et.pop("revisao")
+    et.pop("aprovado_em", None)
+    et.pop("pedido_em", None)
+    et["gate"] = None
+    salvar(e)
+    auditar("descongelada", e["slug"], e["atual"], " ".join(args[1:]))
+    print(f"Revisão da etapa {e['atual']} descartada. Ajuste, rode o gate e revise de novo.")
+
+
+def cmd_voltar(args):
+    if len(args) < 3 or not args[1].isdigit():
+        sair(__doc__, 2)
+    e = carregar(args[0])
+    exigir_andamento(e)
+    alvo, causa = int(args[1]), " ".join(args[2:])
+    if alvo not in VOLTAS_PERMITIDAS or alvo not in e["perfil_etapas"] or alvo >= e["atual"]:
+        sair(f"RECUSADO: só é possível voltar para uma etapa anterior entre {sorted(VOLTAS_PERMITIDAS)} do perfil.")
+    voltas = e.setdefault("voltas", [])
+    if len(voltas) >= MAX_VOLTAS:
+        e["status"] = "bloqueada"
+        salvar(e)
+        auditar("bloqueada", e["slug"], e["atual"], f"{MAX_VOLTAS} voltas esgotadas: {causa}")
+        sair(f"BLOQUEADA: {MAX_VOLTAS} voltas já usadas. Pare e reporte a causa raiz ao usuário.")
+    voltas.append({"de": e["atual"], "para": alvo, "causa": causa, "ts": time.time()})
+    for m in e["perfil_etapas"]:
+        if m >= alvo and e["etapas"][str(m)]["status"] != "pulada":
+            e["etapas"][str(m)] = {"status": "pendente", "tentativas": 0}
+    e["etapas"][str(alvo)]["status"] = "em_andamento"
+    anterior, e["atual"] = e["atual"], alvo
+    salvar(e)
+    auditar("voltou", e["slug"], anterior, f"para {alvo} ({len(voltas)}/{MAX_VOLTAS}): {causa}")
     mostrar(e)
 
 
@@ -362,9 +503,42 @@ def cmd_hook_turno(_):
     sys.exit(0)
 
 
+def cmd_statusline(_):
+    """Linha de status do Claude Code: nunca falha, imprime nada fora de uma feature em andamento."""
+    try:
+        d = json.load(sys.stdin)
+        cwd = (d.get("workspace") or {}).get("current_dir") or d.get("cwd") or os.getcwd()
+    except Exception:
+        cwd = os.getcwd()
+    try:
+        pasta = os.path.abspath(cwd)
+        while not os.path.isfile(os.path.join(pasta, RAIZ, "atual")):
+            if os.path.dirname(pasta) == pasta:
+                return
+            pasta = os.path.dirname(pasta)
+        slug = open(os.path.join(pasta, RAIZ, "atual"), encoding="utf-8").read().strip()
+        with open(os.path.join(pasta, RAIZ, slug, "estado.json"), encoding="utf-8") as f:
+            e = json.load(f)
+        if e.get("status") != "em_andamento":
+            return
+        etapas = e["perfil_etapas"]
+        pos = etapas.index(e["atual"]) + 1
+        et = etapa_atual(e)
+        extra = ""
+        if et.get("pedido_em") and not et.get("aprovado_em"):
+            extra = " · aguardando sua aprovação"
+        elif (et.get("revisao") or {}).get("veredito") in ("pronto", "pendencias"):
+            extra = " · revisado (congelado)"
+        print(f"sentinela ▶ {slug} {pos}/{len(etapas)} {ETAPAS[e['atual']]}{extra}")
+    except Exception:
+        return
+
+
 COMANDOS = {"init": cmd_init, "status": cmd_status, "gate": cmd_gate, "pedir-aprovacao": cmd_pedir,
             "aprovar": cmd_aprovar, "pular": cmd_pular, "avancar": cmd_avancar, "bloquear": cmd_bloquear,
-            "evento": cmd_evento, "relatorio": cmd_relatorio, "hook-turno": cmd_hook_turno}
+            "evento": cmd_evento, "relatorio": cmd_relatorio, "hook-turno": cmd_hook_turno,
+            "revisar": cmd_revisar, "descongelar": cmd_descongelar, "voltar": cmd_voltar,
+            "statusline": cmd_statusline}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:
