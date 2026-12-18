@@ -42,9 +42,3 @@ def test_skills_com_frontmatter_valido():
         assert re.search(rf"^name: {re.escape(pasta.name)}$", cabecalho, re.M), pasta.name
         assert re.search(r"^description: .{20,}", cabecalho, re.M), pasta.name
 
-
-def test_casos_de_eval_apontam_para_scaffold_existente():
-    for caso in (REPO / "evals").glob("*/case.yaml"):
-        m = re.search(r"scaffold_script:\s*(\S+)", caso.read_text())
-        if m:
-            assert (caso.parent / m.group(1)).resolve().is_file(), caso

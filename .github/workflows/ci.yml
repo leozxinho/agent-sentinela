@@ -39,8 +39,8 @@ jobs:
 
       - name: Sintaxe e shellcheck
         run: |
-          for f in skills/sentinela/scripts/*.sh evals/*.sh install.sh install-kiro.sh; do bash -n "$f"; done
-          shellcheck -S warning skills/sentinela/scripts/*.sh evals/*.sh install.sh install-kiro.sh
+          for f in skills/sentinela/scripts/*.sh install.sh install-kiro.sh; do bash -n "$f"; done
+          shellcheck -S warning skills/sentinela/scripts/*.sh install.sh install-kiro.sh
 
       - name: JSON válido
         run: for f in hooks/hooks.json .claude-plugin/*.json; do jq empty "$f"; done
