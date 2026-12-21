@@ -13,6 +13,25 @@ set -u
 
 input="$(cat)"
 
+# Caminho rápido (a maioria das chamadas): sem SENTINELA_FORCE, sem subagente sentinela e sem .sentinela/
+# acima do cwd, sai sem chamar jq nem python3. O cwd vem do payload por regex do bash; se ele tiver escape
+# JSON (\" ou \\) o atalho não decide e segue o caminho completo.
+rapido_inativo() {
+  [ "${SENTINELA_FORCE:-0}" = "1" ] && return 1
+  local re_agente='"(agent_type|subagent_type)"[[:space:]]*:[[:space:]]*"[^"]*sentinela'
+  [[ $input =~ $re_agente ]] && return 1
+  local re_cwd='"cwd"[[:space:]]*:[[:space:]]*"([^"\\]*)"' d
+  [[ $input =~ $re_cwd ]] || return 1
+  d="${BASH_REMATCH[1]}"
+  [[ $d == /* ]] || return 1
+  while [ -n "$d" ] && [ "$d" != "/" ]; do
+    [ -d "$d/.sentinela" ] && return 1
+    d="${d%/*}"
+  done
+  [ ! -d "/.sentinela" ]
+}
+rapido_inativo && exit 0
+
 # Lê o payload com jq ou, na falta dele, com python3. Sem nenhum dos dois não dá para ler o
 # payload: não bloqueia às cegas (o doctor.sh avisa).
 campo() { # $1 = cmd | agent | cwd

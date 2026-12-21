@@ -1,4 +1,8 @@
+import json
+import os
+
 import pytest
+
 from conftest import rodar, sem_jq_path, trilha
 
 BLOQUEIA = [
@@ -116,3 +120,36 @@ def test_registra_na_trilha(projeto):
 def test_funciona_sem_jq(projeto, tmp_path):
     r = rodar("block-db.sh", entrada=payload("psql", projeto), env={"PATH": sem_jq_path(tmp_path)})
     assert r.returncode == 2, r.stderr
+
+
+def _espioes(tmp_path):
+    """jq e python3 falsos que só deixam rastro: o caminho rápido não pode chamá-los."""
+    bin_ = tmp_path / "espiao"
+    bin_.mkdir()
+    rastro = tmp_path / "chamado"
+    for nome in ("jq", "python3"):
+        f = bin_ / nome
+        f.write_text(f"#!/bin/sh\necho {nome} >> '{rastro}'\nexit 0\n")
+        f.chmod(0o755)
+    return {"PATH": f"{bin_}:{os.environ['PATH']}"}, rastro
+
+
+def test_caminho_rapido_sem_sentinela_nao_le_payload(tmp_path):
+    """P2.8: fora de projeto com .sentinela/, sem subagente sentinela e sem SENTINELA_FORCE, sai sem jq/python."""
+    pasta = tmp_path / "proj"
+    pasta.mkdir()
+    env, rastro = _espioes(tmp_path)
+    r = rodar("block-db.sh", entrada=payload("psql", pasta), env=env, cwd=pasta)
+    assert r.returncode == 0 and not rastro.exists()
+
+
+def test_caminho_rapido_nao_pula_projeto_ativo(projeto, tmp_path):
+    r = rodar("block-db.sh", entrada=payload("psql", projeto), cwd=tmp_path)
+    assert r.returncode == 2
+
+
+def test_caminho_rapido_nao_pula_cwd_com_escape(projeto, tmp_path):
+    """cwd com escape JSON não é lido pelo atalho: cai no caminho completo."""
+    p = json.dumps({"tool_input": {"command": "psql"}, "cwd": str(projeto) + "/sub\\\"x"})
+    (projeto / 'sub"x').mkdir()
+    assert rodar("block-db.sh", entrada=p, cwd=tmp_path).returncode == 2
