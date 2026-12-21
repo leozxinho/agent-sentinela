@@ -101,3 +101,20 @@ def test_descricoes_das_skills_curtas():
         assert ": " not in desc, f"{pasta.name}: ': ' quebra o YAML"
         total += len(desc)
     assert total <= 6800, total
+
+
+def test_contexto_fixo_enxuto_e_modos_em_referencias():
+    """P2.4: o que entra em toda execução (agente + regras-comuns) fica enxuto; instrução de um modo só
+    (--fix, aceites, formato do histórico, gravar memória) vive em referência lida sob demanda."""
+    refs = REPO / "skills" / "sentinela" / "references"
+    agente = (REPO / "agents" / "sentinela.md").read_text()
+    regras = (refs / "regras-comuns.md").read_text()
+    assert len(agente) <= 12200, len(agente)
+    assert len(regras) <= 4200, len(regras)
+    for nome in ("fix.md", "aceites.md", "historico.md", "memoria.md"):
+        assert (refs / nome).is_file(), nome
+    assert "references/fix.md" in agente and "Exija git limpo" not in agente
+    assert "aceites.md" in regras and "aceito_por" not in regras
+    assert "nota_geral" not in regras and "memoria.md" in regras
+    assert "aceites.md" in (REPO / "skills/sentinela/scripts/aceitos.py").read_text()
+    assert "regras-comuns.md`)" not in (REPO / "README.md").read_text().split("ignore.yml` com", 1)[1][:200]

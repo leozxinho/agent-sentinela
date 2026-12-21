@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Achados aceitos pelo time em .sentinela/ignore.yml (formato em references/regras-comuns.md).
+"""Achados aceitos pelo time em .sentinela/ignore.yml (formato em references/aceites.md).
 
 Entrada com `id` (id do catálogo, curinga permitido: `ops-*`) e `arquivo` (glob) também vale para os scripts
 (varrer.py). Entrada só com `area` + `regra` é casada pelo agente, que entende o problema descrito.

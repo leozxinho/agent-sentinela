@@ -29,49 +29,13 @@ Caminho a partir de outra skill: `../sentinela/references/regras-comuns.md`.
 17. Siga o framework, a estrutura e os helpers de teste existentes.
 
 ## Achados aceitos: `.sentinela/ignore.yml`
-Leia o arquivo, se existir, antes de reportar. Formato:
-```yaml
-- area: Segurança                  # área do relatório
-  arquivo: app/routes/cameras.py   # caminho (glob permitido)
-  regra: "IDOR em GET /cameras/{id}"  # título curto do achado
-  id: back-002                     # opcional: id do catálogo; com ele os scripts (varrer.py) também respeitam o aceite
-  motivo: "tenant filtrado pelo middleware TenantScope"
-  aceito_por: "nome de quem aceitou"
-  expira: 2027-03-01               # obrigatório; depois disso o achado volta
-```
-- Achado que casa com uma entrada válida (mesma área, arquivo casando com o glob, mesmo problema): não entra na tabela; só na contagem "ignorados".
-- Entrada vencida, sem `motivo` ou sem `expira`: o achado volta ao relatório com a nota "aceite vencido/inválido".
-- CRITICAL nunca é ignorado: mostre-o sempre, marcado "aceito pelo usuário".
-- `id` sem `area`/`regra` também vale (aceite só para o id naquele caminho; curinga permitido, ex.: `ops-*`). `python3 $S/aceitos.py validar` confere o arquivo.
-- Não crie nem edite o `ignore.yml` sozinho; sugira a entrada para o usuário quando ele disser que um achado é aceito.
+Se o arquivo existir, leia `references/aceites.md` antes de reportar (formato, vencimento, CRITICAL nunca é ignorado). Não crie nem edite o `ignore.yml` sozinho.
 
 ## Histórico: `.sentinela/auditorias/`
-Ao fim de cada auditoria, o relatório é gerado pelo `relatorio.py montar` (nunca escrito à mão) em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md`, começando por:
-```yaml
----
-data: 2026-11-12T10:40
-modo: completo        # completo | diff
-base: main            # só no modo diff
-commit: abc1234       # git rev-parse --short HEAD
-papeis: [backend, qa]  # áreas escolhidas (papeis.py)
-nota_geral: 7.5
-notas: {regressao: 8, bugs: 7, seguranca: 6, api: 7, testes: 5, performance: 8, observabilidade: 6, simplicidade: 8, arquitetura: 7, frontend: null, seo: null, ux: null, devops: null}
-achados: {critical: 0, high: 2, medium: 5, low: 3, aceitos: 1, descartados: 4}
-niveis: {arquitetura: 2, engenharia: 3, codigo: 5}
----
-```
-O mesmo comando grava `.sentinela/auditorias/AAAA-MM-DD-HHMM.achados.json` (lista de `{"id", "sev", "nivel", "arquivo", "linha", "mensagem"}` com os achados confirmados, entrada do `sarif.py`) e calcula a evolução contra o relatório anterior do mesmo modo (`Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`, ids resolvidos e recorrentes; áreas diferentes: só as notas em comum). Id de achado: o do catálogo; fora do catálogo, `<área>-extra`. Nunca coloque valor de segredo na mensagem.
+O relatório sai só do `relatorio.py montar` (cabeçalho com notas, `.achados.json` e evolução contra o anterior). Formato salvo: `references/historico.md`. Nunca coloque valor de segredo na mensagem de um achado.
 
 ## Memória: organização, time e projeto
-Regras aprendidas com o usuário, lidas no início de toda execução (Etapa 0 da auditoria, Etapa 1 do `--dev`) com `python3 $S/memoria.py ler`:
-- **organização**: `~/.sentinela/org.md` (ou `$SENTINELA_ORG`), padrões seus ou da empresa em todo projeto; linha com `[obrigatório]` não é substituída pelos níveis abaixo.
-- **time**: `.sentinela/time.md`, práticas do time, versionado.
-- **projeto**: `.sentinela/aprendizados.md`, regras deste projeto.
-- Precedência: projeto > time > organização. Grave com `memoria.py adicionar <nível> "<regra>" [--secao]`, depois de o usuário confirmar a linha e o nível (na dúvida, projeto).
-- Registre quando o usuário corrigir algo que vale além do caso atual: falso positivo recorrente, padrão do projeto que a skill desconhecia, preferência de design recusada num gate.
-- Uma linha por regra: `- AAAA-MM-DD [área] regra (origem: gate da etapa N de <slug> | auditoria AAAA-MM-DD)`.
-- Antes de gravar, mostre a linha e confirme com o usuário. Não registre achados aceitos (isso é `ignore.yml`) nem decisões de uma feature só (isso é `estado.md`).
-- Aprendizado que contradiz uma regra deste arquivo (banco, segurança, testes): não registre; explique o porquê.
+No início (Etapa 0 da auditoria, Etapa 1 do `--dev`): `python3 $S/memoria.py ler` (precedência projeto > time > organização). Quando o usuário corrigir algo que vale além do caso atual, leia `references/memoria.md` antes de propor gravar.
 
 ## Trilha de auditoria: `.sentinela/audit.jsonl`
 Uma linha JSON por evento, só acréscimo: pipeline `--dev` (início, gates, aprovações, avanços, bloqueios), bloqueios de banco e de escrita pelos hooks, e auditorias salvas. Não edite nem apague. Versionar é opcional.

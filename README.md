@@ -77,7 +77,7 @@ Os scripts rodam sozinhos, sem modelo e sem rede, para uma barreira barata em to
         - id: sentinela-varrer
   ```
 - **CI**: `examples/ci-sem-ia.yml` roda a varredura nos arquivos alterados do PR, envia o SARIF para o code scanning do GitHub e checa segredos, workflows e aceites.
-- Falso positivo ou risco aceito: registre em `.sentinela/ignore.yml` com `id`, `arquivo`, `motivo` e `expira` (formato em `skills/sentinela/references/regras-comuns.md`).
+- Falso positivo ou risco aceito: registre em `.sentinela/ignore.yml` com `id`, `arquivo`, `motivo` e `expira` (formato em `skills/sentinela/references/aceites.md`).
 
 ## Ideias do AI-DLC usadas aqui
 
@@ -222,7 +222,7 @@ Mentorias sob demanda, roteadas pelo steering:
 | `<feature>/` | Artefatos do `--dev` (`estado.json`, `estado.md`, `spec.md`, `openapi.yaml`, `ameacas.md`, `testes.md`) | opcional |
 | `imports-proibidos.txt` / `imports-permitidos.txt` | Ajustes do gate de imports | sim |
 
-Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
+Exemplo de `ignore.yml`: `skills/sentinela/references/aceites.md`. Formato do histórico: `skills/sentinela/references/historico.md`.
 
 ## Scripts (`skills/sentinela/scripts/`)
 

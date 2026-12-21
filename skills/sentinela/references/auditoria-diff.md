@@ -9,3 +9,6 @@ Para uso no dia a dia e em CI. Mesmo formato de relatório, marcado **"auditoria
 4. Testes: os afetados pelo escopo; a suíte completa só se o projeto for pequeno ou se a mudança tocar código compartilhado.
 5. Notas: só das áreas executadas; não dê nota geral comparável à da auditoria completa e compare só com o último relatório `modo: diff`.
 
+## Catálogo e varredura no `--diff`
+- Catálogo de verificações das áreas: aplique só aos arquivos alterados e aos que dependem deles.
+- Varredura: `python3 $S/varrer.py --papeis <ids> --resumo --falhar-em nunca --diff <base>`.
