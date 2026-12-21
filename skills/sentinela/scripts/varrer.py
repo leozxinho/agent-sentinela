@@ -3,7 +3,7 @@
 
 Uso (na raiz do projeto):
   varrer.py [--papeis <seleção> | --todos] [--diff [base]] [--sev MIN] [--falhar-em SEV|nunca]
-            [--json | --sarif ARQ] [caminhos ...]
+            [--json | --resumo [ARQ] | --sarif ARQ] [caminhos ...]
 
   --papeis    áreas (como em papeis.py); padrão: a seleção salva, senão todas.
   --diff      só arquivos alterados desde o merge-base com a base (padrão origin/HEAD, main, master).
@@ -12,6 +12,9 @@ Uso (na raiz do projeto):
   --sev       mostra só a partir desta severidade (padrão LOW).
   --falhar-em sai com 1 se houver candidato desta severidade para cima (padrão HIGH; `nunca` não reprova).
   --json      lista de {id, ids, sev, arquivo, linha, mensagem, trecho}; --sarif grava SARIF 2.1.0.
+  --resumo    grava a lista completa (como --json) em ARQ (padrão .sentinela/varredura.json) e imprime só um
+              bloco por id: severidade, quantidade, mensagem e até 3 ocorrências. Para o agente: a saída curta
+              fica no contexto; o detalhe de um id sai do arquivo (jq/grep) só quando for confirmar.
 
 Fontes: references/verificacoes/padroes.json e, se existir, .sentinela/verificacoes/padroes.json (do projeto).
 Aceites: entradas com `id` em .sentinela/ignore.yml (ver aceitos.py). CRITICAL aceito continua reprovando.
@@ -136,7 +139,7 @@ def varrer(arquivos, padroes, catalogo):
 def main():
     args = sys.argv[1:]
     selecao, base, usar_diff, sev_min, falhar = None, None, False, "LOW", "HIGH"
-    como_json, sarif_saida, caminhos = False, None, []
+    como_json, sarif_saida, resumo, caminhos = False, None, None, []
     while args:
         a = args.pop(0)
         if a == "--todos":
@@ -154,6 +157,8 @@ def main():
             sev_min, falhar = (v, falhar) if a == "--sev" else (sev_min, v)
         elif a == "--json":
             como_json = True
+        elif a == "--resumo":
+            resumo = args.pop(0) if args and args[0].endswith(".json") else str(Path(".sentinela") / "varredura.json")
         elif a == "--sarif":
             sarif_saida = args.pop(0) if args else erro("--sarif sem arquivo")
         elif a.startswith("-"):
@@ -188,6 +193,19 @@ def main():
                                      encoding="utf-8")
     if como_json:
         print(json.dumps(mostrados + aceitos_, ensure_ascii=False, indent=2))
+    elif resumo:
+        Path(resumo).parent.mkdir(parents=True, exist_ok=True)
+        Path(resumo).write_text(json.dumps(mostrados + aceitos_, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        grupos = {}
+        for a in mostrados:
+            grupos.setdefault(a["id"], []).append(a)
+        print(f"Áreas: {', '.join(resolvido['rotulos'])}  Arquivos: {len(arquivos)}  Candidatos: {len(mantidos)} "
+              f"em {len(grupos)} ids (+{len(aceitos_)} aceitos)  Detalhe: {resumo}")
+        for id_, itens in sorted(grupos.items(), key=lambda g: (-ORDEM.index(g[1][0]["sev"]), -len(g[1]), g[0])):
+            locais = ", ".join(f"{a['arquivo']}:{a['linha']}" for a in itens[:3])
+            print(f"{id_} [{itens[0]['sev']}] x{len(itens)} {itens[0]['mensagem']} | {locais}"
+                  + (f" (+{len(itens) - 3})" if len(itens) > 3 else ""))
+        print("REPROVADO" if reprovado else "APROVADO")
     else:
         print(f"Áreas: {', '.join(resolvido['rotulos'])}  Arquivos: {len(arquivos)}  "
               f"Candidatos: {len(mantidos)} (+{len(aceitos_)} aceitos)")

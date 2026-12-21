@@ -56,6 +56,19 @@ def test_varre_projeto_e_respeita_areas(tmp_path):
     assert ids(r.stdout) == ["back-013"]
 
 
+def test_resumo_grava_detalhe_e_imprime_um_bloco_por_id(tmp_path):
+    escrever(tmp_path, PROJETO)
+    completo = rodar("varrer.py", ".", "--todos", "--json", "--falhar-em", "nunca", cwd=tmp_path).stdout
+    r = rodar("varrer.py", ".", "--todos", "--resumo", "--falhar-em", "nunca", cwd=tmp_path)
+    assert r.returncode == 0 and len(r.stdout) < len(completo)
+    detalhe = json.loads((tmp_path / ".sentinela" / "varredura.json").read_text())
+    assert sorted({a["id"] for a in detalhe}) == ids(completo)
+    for id_ in ids(completo):
+        assert sum(linha.startswith(id_ + " [") for linha in r.stdout.splitlines()) == 1, id_
+    r = rodar("varrer.py", ".", "--todos", "--resumo", "saida.json", "--falhar-em", "nunca", cwd=tmp_path)
+    assert (tmp_path / "saida.json").is_file() and "Detalhe: saida.json" in r.stdout
+
+
 def test_sev_e_falhar_em(tmp_path):
     escrever(tmp_path, PROJETO)
     r = rodar("varrer.py", ".", "--todos", "--sev", "critical", "--json", "--falhar-em", "nunca", cwd=tmp_path)

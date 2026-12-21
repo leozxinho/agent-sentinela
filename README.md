@@ -229,8 +229,9 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `ponte-aidlc.py detectar\|requisitos\|cobertura` | Lê o AI-DLC do projeto (`aidlc/`): requisitos aprovados (FR, NFR, US, AC), GAP/ORPHAN do `traceability.json` e ids sem teste. Só leitura |
 | `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
 | `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
-| `papeis.py menu\|lista\|resolver\|salvar\|salvo\|verificacoes` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts, validações do `--dev` e catálogo de verificações. `menu` gera as perguntas do seletor |
-| `varrer.py [--papeis X\|--todos] [--diff [base]] [--json\|--sarif ARQ] [--falhar-em SEV]` | Padrões automáticos dos catálogos: candidatos com `arquivo:linha`, respeitando aceites. Reprova em HIGH por padrão |
+| `papeis.py menu\|lista\|resolver [--curto]\|salvar\|salvo\|verificacoes` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts, validações do `--dev` e catálogo de verificações. `menu` gera as perguntas do seletor |
+| `custo.py [--ultimas N]` | Consumo de tokens das últimas execuções do agente sentinela no projeto (transcritos locais do Claude Code): turnos, base fixa, total relido, saída e o que mais pesou. Para medir se uma mudança reduziu o gasto |
+| `varrer.py [--papeis X\|--todos] [--diff [base]] [--json\|--resumo [ARQ]\|--sarif ARQ] [--falhar-em SEV]` | Padrões automáticos dos catálogos: candidatos com `arquivo:linha`, respeitando aceites. Reprova em HIGH por padrão |
 | `aceitos.py validar\|listar` | Confere `.sentinela/ignore.yml`: motivo e expiração obrigatórios, entradas vencidas (requer PyYAML) |
 | `sarif.py <achados.json> [-o ARQ]` | Converte achados em SARIF 2.1.0 (code scanning do GitHub) |
 | `check-design-tokens.py [pastas] [--max N]` | Cores e medidas soltas fora dos tokens do design system (Frontend, UI/UX) |

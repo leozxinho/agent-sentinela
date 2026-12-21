@@ -5,6 +5,7 @@ Uso (na raiz do projeto):
   papeis.py menu                       JSON pronto para o seletor (AskUserQuestion no Claude Code)
   papeis.py lista                      lista numerada em texto (Kiro e qualquer chat sem seletor)
   papeis.py resolver <seleção>         JSON com papéis, etapas (em ordem), skills, scripts e validações do --dev
+  papeis.py resolver <seleção> --curto o mesmo em poucas linhas de texto (para o agente: menos contexto)
   papeis.py salvar <seleção>           grava a seleção em .sentinela/papeis.json (usada quando não dá para perguntar)
   papeis.py salvo                      imprime a seleção salva (ou nada)
   papeis.py verificacoes <seleção> [--sev HIGH]   lista as verificações das áreas (id, sev, texto); --sev filtra pela mínima
@@ -135,7 +136,21 @@ def main():
         for i, p in enumerate(d["papeis"].values(), 1):
             print(f"  [{i}] {p['rotulo']}: {p['resumo']}")
     elif cmd == "resolver":
-        print(json.dumps(resolver(d, ids_da_selecao(d, args)), ensure_ascii=False, indent=2))
+        curto = "--curto" in args
+        r = resolver(d, ids_da_selecao(d, [a for a in args if a != "--curto"]))
+        if not curto:
+            print(json.dumps(r, ensure_ascii=False, indent=2))
+        else:
+            print(f"Áreas: {', '.join(r['rotulos'])} ({','.join(r['papeis'])})")
+            print("Etapas: " + "; ".join(f"{e['numero']} {e['nome']} [{e['skill']}]" for e in r["etapas"]))
+            extras = [s for s in r["skills"] if s not in {e["skill"] for e in r["etapas"]}]
+            print(f"Skills extras: {', '.join(extras) or 'nenhuma'}")
+            print(f"Scripts: {', '.join(r['scripts']) or 'nenhum'}")
+            print(f"Validação no --dev: {', '.join(r['dev_validacao']) or 'nenhuma'}")
+            print(f"Propostas de arquitetura: {'sim' if r['propostas_arquitetura'] else 'não'}")
+            print(f"Verificações ({r['total_verificacoes']}): "
+                  + "; ".join(f"{c['papel']}{' (projeto)' if c.get('projeto') else ''}: {c['arquivo']} ({c['total']})"
+                              for c in r["verificacoes"]))
     elif cmd == "salvar":
         ids = ids_da_selecao(d, args)
         SALVO.parent.mkdir(exist_ok=True)

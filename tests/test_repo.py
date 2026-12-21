@@ -26,11 +26,11 @@ def test_hooks_apontam_para_scripts_executaveis():
 
 
 def test_scripts_executaveis_e_documentados():
-    regras = (REPO / "skills" / "sentinela" / "references" / "regras-comuns.md").read_text()
+    regras = (REPO / "skills" / "sentinela" / "references" / "scripts.md").read_text()
     readme = (REPO / "README.md").read_text()
     for s in SCRIPTS.iterdir():
         assert os.access(s, os.X_OK), f"{s.name} sem permissão de execução"
-        assert f"`{s.name}" in regras, f"{s.name} não está em regras-comuns.md"
+        assert f"`{s.name}" in regras, f"{s.name} não está em references/scripts.md"
         assert f"`{s.name}" in readme, f"{s.name} não está no README"
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado
+
+- **Menos tokens por auditoria** (medido em 2 execuções reais: 44 a 46 turnos, ~4 milhões de tokens relidos de cache; base fixa de ~45 mil tokens relida a cada turno = metade do total, resultados de ferramenta = um quarto):
+  - agente com `tools:` fechado (Bash, Read, Grep, Glob, Write, Edit, Skill): não herda as ferramentas de MCP da sessão;
+  - `regras-comuns.md`, lido em toda execução, cai de 12 para 7 mil caracteres: o catálogo de scripts vai para `references/scripts.md`, consultado por linha;
+  - `papeis.py resolver --curto` (1,9 mil caracteres em vez de 5,3 mil) e `varrer.py --resumo` (um bloco por id; detalhe em `.sentinela/varredura.json`);
+  - agente: meta de até 25 turnos, leitura por trecho (`rg -n -C 3`, `sed -n`), nada de `cat` de arquivo inteiro com mais de 150 linhas, sem reler relatórios anteriores.
+- **`custo.py`**: mede o consumo das execuções do sentinela a partir dos transcritos locais do Claude Code, para comparar antes e depois.
+
 ## 2.12.0
 
 - **O relatório só sai do `relatorio.py`**: o guardião bloqueia Write/Edit em `.sentinela/auditorias/` (`hook-escrita`, PreToolUse) e o `hook-fim` recusa relatório sem `gerado_por: relatorio.py` ou com `.sentinela/auditoria.json` inválido. `guardiao.py verificar` também exige o `gerado_por`. Sai o `hook-relatorio` (PostToolUse), que ficou sem uso.

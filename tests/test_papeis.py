@@ -131,3 +131,11 @@ def test_ordem_de_execucao_do_agente_cobre_todas_as_etapas_com_estrutura_primeir
     ordem = [int(n) for n in m.group(1).split("→")]
     assert sorted(ordem) == sorted(int(n) for n in DADOS["etapas"])
     assert ordem[:3] == [0, 9, 8], "arquitetura e simplicidade vêm logo após a contextualização"
+
+
+def test_resolver_curto_e_menor_e_tem_o_essencial():
+    completo = rodar("papeis.py", "resolver", "backend,qa")
+    curto = rodar("papeis.py", "resolver", "backend,qa", "--curto")
+    assert curto.returncode == 0 and len(curto.stdout) < len(completo.stdout) / 2
+    for trecho in ("Áreas: Desenvolvedor backend, QA", "2 Bugs [bug-hunter]", "Propostas de arquitetura: não"):
+        assert trecho in curto.stdout, trecho
