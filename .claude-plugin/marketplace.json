@@ -9,7 +9,7 @@
       "name": "sentinela",
       "source": "./",
       "description": "Auditoria de qualidade, pipeline de features com gates e bloqueio de banco.",
-      "version": "2.10.0"
+      "version": "2.11.0"
     }
   ]
 }

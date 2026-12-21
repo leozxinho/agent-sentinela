@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 2.11.0
 
 - **Relatório gerado a partir de dados (`relatorio.py`)**: o agente grava `.sentinela/auditoria.json` e `relatorio.py montar` valida e escreve o markdown. Nota geral (peso 2 em Arquitetura, Simplicidade, Testes e Observabilidade; CRITICAL limita a 6), contagens por criticidade e nível, "fora das áreas escolhidas", "Corrigir já", limite de LOW, evolução contra a auditoria anterior e o `.achados.json` saem do script, da mesma fonte; antes, o modelo escrevia tudo à mão e cabeçalho e `.achados.json` podiam divergir. Etapa fora das áreas marcada como executada é recusada.
 - **`requirements-dev.txt`**: dependências de desenvolvimento do próprio sentinela (pytest, pyyaml, ruff), usadas pela CI.
