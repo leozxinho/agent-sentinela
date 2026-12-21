@@ -146,3 +146,16 @@ def test_secrets_usa_git_ls_files(tmp_path):
     escrever(tmp_path, {"rastreado.py": "x = 1\n", "solto.py": f'K = "{AWS}"\n'})
     subprocess.run(["git", "add", "rastreado.py"], cwd=tmp_path, check=True)
     assert rodar("check-secrets.py", cwd=tmp_path).returncode == 0
+
+
+@sem_yaml
+def test_workflows_action_oficial_por_tag_vira_aviso_low(tmp_path):
+    """P2.7: actions/ e github/ fixadas por tag não reprovam, mas aparecem como aviso LOW."""
+    escrever(tmp_path, {".github/workflows/x.yml": "on: push\npermissions: {contents: read}\njobs:\n  a:\n"
+                        "    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n"
+                        "      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0\n"})
+    r = rodar("check-workflows.py", "--json", cwd=tmp_path)
+    d = json.loads(r.stdout)
+    assert r.returncode == 0
+    assert [a for a in d["avisos"] if "actions/checkout@v4" in a and "LOW" in a]
+    assert not [a for a in d["avisos"] if "setup-python" in a]

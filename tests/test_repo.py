@@ -56,7 +56,8 @@ def test_versao_consistente_em_todo_o_repositorio():
     topo = re.search(r"^## (\d+\.\d+\.\d+)", (REPO / "CHANGELOG.md").read_text(), re.M).group(1)
     assert topo == plugin, f"CHANGELOG começa em {topo}, plugin.json está em {plugin}"
     for arq in ("README.md", "examples/ci-sem-ia.yml", ".pre-commit-hooks.yaml"):
-        tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", (REPO / arq).read_text()))
+        texto = re.sub(r"@[0-9a-f]{40}\s+#\s*v\S+", "", (REPO / arq).read_text())  # versão de action fixada por SHA
+        tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", texto))
         assert tags <= {plugin}, f"{arq} cita v{', v'.join(sorted(tags - {plugin}))}; versão atual é {plugin}"
 
 
@@ -118,3 +119,26 @@ def test_contexto_fixo_enxuto_e_modos_em_referencias():
     assert "nota_geral" not in regras and "memoria.md" in regras
     assert "aceites.md" in (REPO / "skills/sentinela/scripts/aceitos.py").read_text()
     assert "regras-comuns.md`)" not in (REPO / "README.md").read_text().split("ignore.yml` com", 1)[1][:200]
+
+
+def test_workflows_do_repo_fixam_actions_por_sha():
+    """P2.7: toda action da CI do sentinela e do exemplo de CI vem fixada por SHA, com a versão no comentário."""
+    arquivos = list((REPO / ".github" / "workflows").glob("*.yml")) + [REPO / "examples" / "ci-sem-ia.yml"]
+    usos = [(a.name, linha.strip()) for a in arquivos for linha in a.read_text().splitlines()
+            if re.match(r"\s*(-\s+)?uses:", linha)]
+    assert usos
+    for arq, linha in usos:
+        assert re.search(r"@[0-9a-f]{40}\s+#\s*v\d+\.\d+\.\d+", linha), f"{arq}: {linha}"
+
+
+def test_trilha_de_exemplo_integra():
+    """P2.7: a trilha de exemplo (também conferida na CI) passa no verificar-trilha."""
+    from conftest import rodar
+    r = rodar("estado.py", "verificar-trilha", str(REPO / "examples" / "audit-exemplo.jsonl"), cwd=REPO)
+    assert r.returncode == 0 and "íntegra" in r.stdout, r.stdout
+
+
+def test_verificar_trilha_de_arquivo_inexistente_e_erro(tmp_path):
+    from conftest import rodar
+    r = rodar("estado.py", "verificar-trilha", str(tmp_path / "nao-existe.jsonl"), cwd=tmp_path)
+    assert r.returncode == 2 and "não encontrada" in r.stdout

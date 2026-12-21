@@ -14,6 +14,7 @@ FALHA:
 AVISO:
 - workflow sem `permissions` no topo (usa o padrão do repositório, muitas vezes escrita).
 - action de terceiros fixada por tag (@v4) e não por SHA de 40 caracteres.
+- LOW: action oficial (actions/, github/) fixada por tag.
 - secrets em `env` do workflow inteiro (expõe a todos os jobs e passos).
 Saída: 0 aprovado | 1 reprovado | 2 erro (YAML inválido, PyYAML ausente, pasta inexistente).
 """
@@ -76,8 +77,11 @@ def analisar(caminho):
                 dono = uses.split("/")[0]
                 if MOVEL.search(uses):
                     falhas.append(f"{onde}: `{uses}` em branch móvel; fixe por SHA")
-                elif not SHA.search(uses) and dono not in ("actions", "github"):
+                elif not SHA.search(uses.split()[0]) and dono not in ("actions", "github"):
                     avisos.append(f"{onde}: `{uses}` fixada por tag; prefira o SHA de 40 caracteres")
+                elif not SHA.search(uses.split()[0]):
+                    avisos.append(f"{onde}: LOW `{uses}` (action oficial) fixada por tag; o SHA com a versão no "
+                                  "comentário evita mudança silenciosa")
             if perigosos and uses.startswith("actions/checkout") and CHECKOUT_PR.search(json.dumps(passo.get("with") or {})):
                 falhas.append(f"{onde}: {'/'.join(sorted(perigosos))} com checkout do código do PR "
                               "(código não confiável com segredos e token de escrita)")

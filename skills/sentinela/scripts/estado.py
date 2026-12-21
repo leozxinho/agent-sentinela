@@ -824,6 +824,8 @@ def cmd_encerrar(args):
 
 def cmd_verificar_trilha(args):
     arq = os.path.join(CWD_ORIGINAL, args[0]) if args else os.path.join(RAIZ, "audit.jsonl")
+    if args and not os.path.isfile(arq):
+        sair(f"ERRO: trilha não encontrada: {args[0]}", 2)
     total, legado, problema = comum.verificar_trilha(arq)
     if problema:
         sair(f"ADULTERADA: {arq}, linha {problema[0]}: {problema[1]}.")

@@ -1,0 +1,9 @@
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "sentinela_ativado", "commit": "abc1234", "ant": "0000000000000000000000000000000000000000000000000000000000000000"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "iniciada", "slug": "cadastro-camera", "etapa": 1, "detalhe": "perfil feature", "commit": "abc1234", "ant": "5bb7442f0c78fcaf6fb1eb1c4072e5692a41e0372a4b781c8182bc1c51f47a38"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "config", "slug": "cadastro-camera", "etapa": 1, "detalhe": "{\"teste\": \"pytest -q\"}", "commit": "abc1234", "ant": "be580bc8cea24d9f75c292ea6f204a7ef2b76ca7024de76217aaa583e98a3196"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "gate_ok", "slug": "cadastro-camera", "etapa": 1, "commit": "abc1234", "ant": "bba5566c2fcf8985f718a503e0296ce063355f078817f4829d940fb07648e2ec"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "aprovacao_pedida", "slug": "cadastro-camera", "etapa": 1, "detalhe": "escopo e arquivos afetados", "commit": "abc1234", "ant": "ca779a7f617dfc0595dc07f7f52ac4d97836cecef7ff55aa5b17a6eabf9a8130"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "aprovada_pelo_usuario", "slug": "cadastro-camera", "etapa": 1, "detalhe": "ok, pode seguir", "commit": "abc1234", "ant": "7313bedfd177a1da732554f51517adc4aca7fe4ac75235d27dc7ac093a05114d"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "avancou", "slug": "cadastro-camera", "etapa": 1, "commit": "abc1234", "ant": "ba18add13da726113a8df5aa20cadbbcf85d6bfe2d4bdd3bfbc14252259d1a74"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "banco_bloqueado", "detalhe": "psql -c 'select 1'", "commit": "abc1234", "ant": "ecf23421355e15f009fe9e724f50013928981a2bdbae878bc7c752dd96b79fba"}
+{"ts": "2026-12-21T11:32:20-03:00", "evento": "sentinela_encerrado", "detalhe": "--dev", "commit": "abc1234", "ant": "12500666a8bead377f5c03c4ce7e6f1bdb9c3acac6076cd9c6dc2cafa80a812e"}
