@@ -8,7 +8,15 @@ Uso (na raiz do projeto):
                        DERIVA ARQUITETURAL: dependências entre módulos que surgiram ou sumiram desde a base
   codekb.py grafo      só o grafo atual de dependências entre módulos (mermaid)
   codekb.py regras     confere o grafo atual contra .sentinela/arquitetura.yml (dependências permitidas e
-                       proibidas entre módulos, com o motivo ou o ADR); serve de gate em CI e pre-commit
+                       proibidas entre módulos, com o motivo ou o ADR) e reprova SEMPRE ciclo entre módulos,
+                       mesmo sem o arquivo; serve de gate em CI e pre-commit
+  codekb.py metricas   acoplamento por módulo (Ca: quem depende dele; Ce: de quem ele depende; instabilidade
+                       Ce/(Ca+Ce)), ciclos, módulos órfãos e módulos sem teste, comparados com a última base
+                       (o histórico fica em .sentinela/codekb/historico.jsonl, gravado a cada `gerar`)
+  codekb.py propor-regras [--gravar]
+                       rascunho de arquitetura.yml a partir das dependências atuais; dependências suspeitas
+                       (núcleo dependendo de fora, aplicação dependendo de borda, ciclos) ficam de fora e
+                       comentadas. --gravar só cria o arquivo se ele não existir (peça ao usuário antes)
 
 Módulo = pasta de primeiro nível dentro da raiz de código (src/, app/, lib/, packages/*, services/* ou a raiz).
 Imports lidos: Python (absolutos e relativos), JS/TS (relativos, '@/' e '~/'), Go e Java (pelo caminho do pacote).
@@ -20,7 +28,8 @@ Formato de .sentinela/arquitetura.yml (módulo como no inventário; '*' vale com
     - modulo: app/api
       nao_pode_depender_de: [app/infra]
 Saída: status -> 0 atual | 1 desatualizada ou com deriva | 2 ausente;
-       regras -> 0 aprovado | 1 violação | 2 sem arquivo ou arquivo inválido; demais -> 0 ok | 2 erro.
+       regras -> 0 aprovado (ou sem arquivo e sem ciclo) | 1 violação ou ciclo | 2 arquivo inválido;
+       demais -> 0 ok | 1 recusado | 2 erro.
 """
 import datetime
 import fnmatch
@@ -129,16 +138,99 @@ def grafo(fontes, raizes, evidencias=None):
         except OSError:
             continue
         for alvo in imports(f, texto):
-            alvo = alvo.replace("\\", "/")
-            for m in modulos:
-                nome = m.split("/")[-1]
-                if m != origem and (alvo == m or alvo.startswith(m + "/") or alvo.endswith("/" + m)
-                                    or "/" + m + "/" in alvo or alvo.split("/")[0] == nome and m.endswith("/" + nome)):
-                    arestas.add((origem, m))
-                    if evidencias is not None:
-                        evidencias.setdefault((origem, m), f)
-                    break
+            m = modulo_do_alvo(alvo, modulos)
+            if m and m != origem:
+                arestas.add((origem, m))
+                if evidencias is not None:
+                    evidencias.setdefault((origem, m), f)
     return modulos, sorted(arestas)
+
+
+def modulo_do_alvo(alvo, modulos):
+    alvo = alvo.replace("\\", "/")
+    for m in modulos:
+        nome = m.split("/")[-1]
+        if (alvo == m or alvo.startswith(m + "/") or alvo.endswith("/" + m) or "/" + m + "/" in alvo
+                or alvo.split("/")[0] == nome and m.endswith("/" + nome)):
+            return m
+    return None
+
+
+def ciclos(modulos, arestas):
+    """Componentes fortemente conexos com mais de um módulo (Tarjan)."""
+    viz = defaultdict(list)
+    for a, b in arestas:
+        viz[a].append(b)
+    indice, baixo, pilha, na_pilha, out, cont = {}, {}, [], set(), [], [0]
+
+    def visita(v):
+        indice[v] = baixo[v] = cont[0]
+        cont[0] += 1
+        pilha.append(v)
+        na_pilha.add(v)
+        for w in viz[v]:
+            if w not in indice:
+                visita(w)
+                baixo[v] = min(baixo[v], baixo[w])
+            elif w in na_pilha:
+                baixo[v] = min(baixo[v], indice[w])
+        if baixo[v] == indice[v]:
+            comp = []
+            while True:
+                w = pilha.pop()
+                na_pilha.discard(w)
+                comp.append(w)
+                if w == v:
+                    break
+            if len(comp) > 1:
+                out.append(sorted(comp))
+
+    for v in modulos:
+        if v not in indice:
+            visita(v)
+    return sorted(out)
+
+
+ENTRADA = re.compile(r"(^|/)(main|app|server|index|manage|wsgi|asgi|cli|__main__)\.(py|ts|js|go)$")
+
+
+def sinais(fontes, raizes, modulos, arestas):
+    """Métricas de acoplamento, ciclos, módulos órfãos e módulos sem teste."""
+    ca, ce = Counter(b for _, b in arestas), Counter(a for a, _ in arestas)
+    metr = {m: {"ca": ca[m], "ce": ce[m], "i": round(ce[m] / (ca[m] + ce[m]), 2) if ca[m] + ce[m] else None}
+            for m in modulos}
+    testados, com_entrada = set(), set()
+    for f in fontes:
+        m = modulo_de(f, raizes)
+        if m and (ENTRADA.search(f) or any(rx.search(linha) for linha in ler(f).splitlines()[:400]
+                                           for rx, _ in ROTAS)):
+            com_entrada.add(m)
+        if TESTE.search(f):
+            if m:
+                testados.add(m)
+            for alvo in imports(f, ler(f)):
+                if (mt := modulo_do_alvo(alvo, modulos)):
+                    testados.add(mt)
+    orfaos = [m for m in modulos if ca[m] == 0 and m not in com_entrada and len(modulos) > 1]
+    sem_teste = [m for m in modulos if m not in testados]
+    return {"metricas": metr, "ciclos": ciclos(modulos, arestas), "orfaos": orfaos, "sem_teste": sem_teste}
+
+
+def ler(f):
+    try:
+        return Path(f).read_text(encoding="utf-8", errors="replace")[:200_000]
+    except OSError:
+        return ""
+
+
+def tabela_sinais(sn):
+    linhas = ["| Módulo | Ca (dependem dele) | Ce (ele depende) | Instabilidade | Sinais |", "|---|---|---|---|---|"]
+    for m, v in sn["metricas"].items():
+        marcas = [x for x, cond in (("órfão", m in sn["orfaos"]), ("sem teste", m in sn["sem_teste"]),
+                                    ("em ciclo", any(m in c for c in sn["ciclos"]))) if cond]
+        inst = "-" if v["i"] is None else f"{v['i']:.2f}"
+        linhas.append(f"| {m} | {v['ca']} | {v['ce']} | {inst} | {', '.join(marcas)} |")
+    return linhas
 
 
 def mermaid(modulos, arestas):
@@ -211,6 +303,11 @@ def gerar():
             "commit": commit, "raizes": raizes, "modulos": modulos, "arestas": [list(a) for a in arestas],
             "arquivos": len(todos)}
     (BASE / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    sn = sinais(fontes, raizes, modulos, arestas)
+    with open(BASE / "historico.jsonl", "a", encoding="utf-8") as h:
+        h.write(json.dumps({"data": meta["gerado_em"], "commit": commit, "modulos": len(modulos),
+                            "arestas": len(arestas), "ciclos": sn["ciclos"], "orfaos": sn["orfaos"],
+                            "sem_teste": sn["sem_teste"], "metricas": sn["metricas"]}, ensure_ascii=False) + "\n")
     tabela = ["| Módulo | Arquivos de código | Arquivos de teste |", "|---|---|---|"]
     tabela += [f"| {m} | {v[0]} | {v[1]} |" for m, v in sorted(por_mod.items())]
     partes = [
@@ -219,6 +316,9 @@ def gerar():
         "", "## Stack (manifestos e dependências)", *(stack(todos) or ["- nenhum manifesto encontrado"]),
         "", "## Estrutura", f"Raiz de código: {', '.join(r or '.' for r in raizes)}", "", *tabela,
         "", "## Dependências entre módulos", mermaid(modulos, arestas) if modulos else "Sem módulos detectados.",
+        "", "## Acoplamento e sinais (Ca: quem depende do módulo; Ce: de quem ele depende; instabilidade Ce/(Ca+Ce))",
+        *(tabela_sinais(sn) if modulos else ["Sem módulos detectados."]),
+        *([f"Ciclos: {'; '.join(' <-> '.join(c) for c in sn['ciclos'])}"] if sn["ciclos"] else []),
         "", "## Pontos de entrada, build e entrega", *([f"- `{e}`" for e in entradas] or ["- nenhum detectado"]),
         "", f"## Rotas detectadas ({len(rotas)})", *([f"- {r}" for r in rotas[:80]] or ["- nenhuma"]),
         *(["- ..."] if len(rotas) > 80 else []),
@@ -308,8 +408,15 @@ def regras():
     try:
         texto = ARQ_REGRAS.read_text(encoding="utf-8")
     except OSError:
-        print(f"Sem {ARQ_REGRAS}: nenhuma regra de arquitetura declarada (formato em `codekb.py` sem argumentos).")
-        return 2
+        texto = None
+    if texto is None:
+        fontes = [f for f in arquivos() if Path(f).suffix in CODIGO]
+        evid = {}
+        modulos, arestas = grafo(fontes, raiz_de_codigo(fontes), evid)
+        cs = imprimir_ciclos(ciclos(modulos, arestas), evid)
+        print(f"Sem {ARQ_REGRAS}: só ciclos conferidos (rascunho de regras: `codekb.py propor-regras`).")
+        print("REPROVADO" if cs else "APROVADO")
+        return 1 if cs else 0
     lista = ler_regras(texto)
     if lista is None or not isinstance(lista, list):
         print(f"ERRO: {ARQ_REGRAS} inválido (esperado: regras: [ {{modulo, pode_depender_de | nao_pode_depender_de}} ]).")
@@ -347,19 +454,115 @@ def regras():
         print(f"AVISO: {a}")
     for v in violacoes:
         print(v)
-    print(f"Regras: {len(lista)} · dependências conferidas: {len(arestas)} · violações: {len(violacoes)}")
-    print("REPROVADO" if violacoes else "APROVADO")
-    return 1 if violacoes else 0
+    cs = imprimir_ciclos(ciclos(modulos, arestas), evid)
+    print(f"Regras: {len(lista)} · dependências conferidas: {len(arestas)} · violações: {len(violacoes)}"
+          f" · ciclos: {len(cs)}")
+    print("REPROVADO" if violacoes or cs else "APROVADO")
+    return 1 if violacoes or cs else 0
+
+
+def imprimir_ciclos(cs, evid):
+    for c in cs:
+        provas = [f"{a} -> {b} em {evid[(a, b)]}" for (a, b) in sorted(evid) if a in c and b in c]
+        print(f"CICLO: {' <-> '.join(c)} ({'; '.join(provas)})")
+    return cs
+
+
+NUCLEO = {"domain", "dominio", "domínio", "entities", "entidades", "core", "model", "models", "modelo", "modelos"}
+APLICACAO = {"application", "aplicacao", "aplicação", "usecases", "use_cases", "casos_de_uso", "app_service"}
+
+
+def propor_regras(gravar):
+    fontes = [f for f in arquivos() if Path(f).suffix in CODIGO]
+    evid = {}
+    modulos, arestas = grafo(fontes, raiz_de_codigo(fontes), evid)
+    if not modulos:
+        print("Nenhum módulo detectado: nada a propor.")
+        return 1
+    em_ciclo = {(a, b) for c in ciclos(modulos, arestas) for a, b in arestas if a in c and b in c}
+    nucleo = {m for m in modulos if m.split("/")[-1].lower() in NUCLEO}
+
+    def suspeita(a, b):
+        nome = a.split("/")[-1].lower()
+        if (a, b) in em_ciclo:
+            return "faz parte de um ciclo"
+        if a in nucleo:
+            return "o núcleo (domínio) não deveria depender de outro módulo"
+        if nome in APLICACAO and b not in nucleo:
+            return "a aplicação deveria depender só do núcleo"
+        return None
+
+    hoje = datetime.date.today().isoformat()
+    out = [f"# Rascunho gerado por codekb.py propor-regras em {hoje}. Revise com o time antes de versionar.",
+           "# Cada módulo pode depender só do que está em pode_depender_de; dependências marcadas SUSPEITA",
+           "# ficaram de fora de propósito: decida se corrige o código ou se as libera aqui.", "regras:"]
+    n_susp = 0
+    for m in modulos:
+        deps = sorted(b for a, b in arestas if a == m)
+        ok = [b for b in deps if not suspeita(m, b)]
+        out.append(f"  - modulo: {m}")
+        out.append(f"    pode_depender_de: [{', '.join(ok)}]")
+        out.append(f"    motivo: estado em {hoje}" + (" (núcleo)" if m in nucleo else ""))
+        for b in deps:
+            if (por := suspeita(m, b)):
+                n_susp += 1
+                out.append(f"    # SUSPEITA: {m} -> {b} em {evid.get((m, b), '?')}: {por}")
+    texto = "\n".join(out) + "\n"
+    if gravar:
+        if ARQ_REGRAS.exists():
+            print(f"RECUSADO: {ARQ_REGRAS} já existe; não sobrescrevo.")
+            return 1
+        ARQ_REGRAS.parent.mkdir(parents=True, exist_ok=True)
+        ARQ_REGRAS.write_text(texto, encoding="utf-8")
+        print(f"{ARQ_REGRAS} criado: {len(modulos)} módulos, {n_susp} dependência(s) suspeita(s).")
+    else:
+        print(texto, end="")
+    return 0
+
+
+def cmd_metricas():
+    fontes = [f for f in arquivos() if Path(f).suffix in CODIGO]
+    try:
+        meta = json.loads((BASE / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = {}
+    raizes = meta.get("raizes") or raiz_de_codigo(fontes)
+    evid = {}
+    modulos, arestas = grafo(fontes, raizes, evid)
+    sn = sinais(fontes, raizes, modulos, arestas)
+    print("\n".join(tabela_sinais(sn)))
+    imprimir_ciclos(sn["ciclos"], evid)
+    if sn["orfaos"]:
+        print(f"Órfãos (ninguém importa e não são ponto de entrada; possível código morto): {', '.join(sn['orfaos'])}")
+    if sn["sem_teste"]:
+        print(f"Sem teste (nenhum teste importa o módulo): {', '.join(sn['sem_teste'])}")
+    try:
+        ultima = json.loads((BASE / "historico.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    except (OSError, ValueError, IndexError):
+        ultima = None
+    if ultima:
+        print(f"Comparado com a base de {ultima['data']}: dependências {ultima['arestas']} -> {len(arestas)}, "
+              f"ciclos {len(ultima['ciclos'])} -> {len(sn['ciclos'])}, sem teste {len(ultima['sem_teste'])} -> "
+              f"{len(sn['sem_teste'])}")
+        for m, v in sn["metricas"].items():
+            antes = (ultima.get("metricas") or {}).get(m, {}).get("i")
+            if antes is not None and v["i"] is not None and abs(v["i"] - antes) >= 0.2:
+                print(f"  {m}: instabilidade {antes:.2f} -> {v['i']:.2f}")
+    return 0
 
 
 def main():
-    cmd = sys.argv[1] if len(sys.argv) == 2 else ""
+    cmd = sys.argv[1] if len(sys.argv) == 2 or sys.argv[1:] == ["propor-regras", "--gravar"] else ""
     if cmd == "gerar":
         return gerar()
     if cmd == "status":
         return status()
     if cmd == "regras":
         return regras()
+    if cmd == "metricas":
+        return cmd_metricas()
+    if cmd == "propor-regras" or sys.argv[1:] == ["propor-regras", "--gravar"]:
+        return propor_regras("--gravar" in sys.argv)
     if cmd == "grafo":
         fontes = [f for f in arquivos() if Path(f).suffix in CODIGO]
         print(mermaid(*grafo(fontes, raiz_de_codigo(fontes))))

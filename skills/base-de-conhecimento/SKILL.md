@@ -35,7 +35,10 @@ Base: <commit> <data>
 Toda afirmação com evidência (`arquivo`, `arquivo:linha`) ou marcada `[suposição]`.
 
 ## Regras de arquitetura
-Se existir `.sentinela/arquitetura.yml`, rode `python3 $S/codekb.py regras`: cada VIOLAÇÃO é achado de arquitetura (HIGH; cite a regra e o ADR). Sem o arquivo e com camadas claras, proponha as regras ao usuário (o que pode depender de quê), escritas a partir do grafo atual e dos ADRs; gravar o arquivo só com o "sim" dele.
+Se existir `.sentinela/arquitetura.yml`, rode `python3 $S/codekb.py regras`: cada VIOLAÇÃO é achado de arquitetura (HIGH; cite a regra e o ADR). Ciclo entre módulos reprova mesmo sem o arquivo. Sem o arquivo e com camadas claras, mostre ao usuário o rascunho de `python3 $S/codekb.py propor-regras` (dependências suspeitas ficam de fora, comentadas) e grave com `--gravar` só com o "sim" dele.
+
+## Sinais estruturais
+`python3 $S/codekb.py metricas`: por módulo, quem depende dele (Ca), de quem ele depende (Ce) e a instabilidade Ce/(Ca+Ce); módulos órfãos (ninguém importa e não são ponto de entrada: provável código morto) e sem teste; e a comparação com a base anterior (`historico.jsonl`). Módulo muito usado (Ca alto) e instável (instabilidade alta) é frágil: qualquer mudança nele propaga. Use os números como evidência dos achados de arquitetura, não como achado por si.
 
 ## Regras
 - A base é contexto, não verdade: se o código contradiz a base, o código vence e a base é corrigida.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.0
+
+- **Ciclos entre módulos reprovam sempre**: `codekb.py regras` acusa ciclo (A depende de B, que depende de A) com o arquivo de cada lado, mesmo sem `arquitetura.yml`; sem o arquivo e sem ciclo, sai com 0 (o hook de pre-commit não trava projetos sem regras).
+- **Métricas de acoplamento com histórico**: `codekb.py metricas` mostra, por módulo, quem depende dele (Ca), de quem ele depende (Ce) e a instabilidade, além de módulos órfãos (provável código morto) e sem teste, comparados com a base anterior (`.sentinela/codekb/historico.jsonl`, gravado a cada `gerar`). O inventário ganhou a tabela.
+- **`codekb.py propor-regras [--gravar]`**: rascunho do `arquitetura.yml` a partir do código atual; dependências suspeitas (núcleo dependendo de fora, aplicação dependendo de borda, ciclos) ficam de fora e comentadas.
+- **`check-deps.py`**: pacote importado e não declarado reprova; declarado e não usado vira aviso (Python e JS/TS, sem rede; imports opcionais em `try` e ferramentas de linha de comando não contam). Hook de pre-commit `sentinela-deps` e passo na CI sem IA.
+- **`release.sh X.Y.Z`**: atualiza versões, CHANGELOG (`## Não lançado` vira a versão) e tags dos exemplos e roda o teste de consistência; não commita nem cria tag.
+
 ## 2.8.0
 
 - **Regras de arquitetura verificadas**: `.sentinela/arquitetura.yml` declara o que pode e o que não pode depender de quê entre módulos (com o motivo ou o ADR); `codekb.py regras` reprova a violação com o arquivo de evidência. Novo hook de pre-commit `sentinela-arquitetura` e passo na CI sem IA.

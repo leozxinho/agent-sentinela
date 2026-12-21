@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: leozxinho/agent-sentinela
-          ref: v2.8.0            # fixe numa tag ou SHA
+          ref: v2.9.0            # fixe numa tag ou SHA
           path: .sentinela-plugin
       - run: python -m pip install -q pyyaml
       - name: Padrões dos catálogos (só arquivos alterados)
@@ -51,5 +51,6 @@ jobs:
         run: |
           S=.sentinela-plugin/skills/sentinela/scripts
           python3 "$S/check-secrets.py"
+          python3 "$S/check-deps.py" || [ $? -eq 2 ]   # 2 = projeto sem manifesto
           if [ -d .github/workflows ]; then python3 "$S/check-workflows.py"; fi
           if [ -f .sentinela/ignore.yml ]; then python3 "$S/aceitos.py" validar; fi

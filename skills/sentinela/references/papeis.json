@@ -95,7 +95,8 @@
         "check-openapi-diff.py",
         "check-secrets.py",
         "codekb.py",
-        "memoria.py"
+        "memoria.py",
+        "check-deps.py"
       ],
       "dev_validacao": [
         "security-auditor"
@@ -163,7 +164,8 @@
         "check-imports.sh",
         "check-secrets.py",
         "check-ameacas.py",
-        "check-migracao.py"
+        "check-migracao.py",
+        "check-deps.py"
       ],
       "dev_validacao": [
         "security-auditor",
@@ -186,7 +188,8 @@
         "changed-files.sh",
         "check-design-tokens.py",
         "check-i18n.py",
-        "check-secrets.py"
+        "check-secrets.py",
+        "check-deps.py"
       ],
       "dev_validacao": [
         "frontend-auditor"
@@ -254,7 +257,8 @@
       "scripts": [
         "doctor.sh",
         "check-workflows.py",
-        "check-secrets.py"
+        "check-secrets.py",
+        "check-deps.py"
       ],
       "dev_validacao": [
         "devops-auditor"

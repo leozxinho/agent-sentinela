@@ -79,11 +79,11 @@ O número identifica a etapa; a **ordem de execução** é: **0 → 9 → 8 → 
 | 6 | Performance | performance-auditor (+ `cv-pipeline-architect --review` se houver visão computacional) | há banco, I/O intenso, concorrência, inferência ou alto volume |
 | 7 | Observabilidade e resiliência | observability-auditor | serviço, API, worker ou daemon (não para biblioteca ou script) |
 | 8 | Complexidade desnecessária | anti-overengineering | sempre, exceto scripts de 1 ou 2 arquivos |
-| 9 | Arquitetura | architecture-auditor + clean-arch (só diagnóstico e diagramas) + `check-imports.sh` se houver camadas + `codekb.py regras` se houver `.sentinela/arquitetura.yml` + `adr.py verificar` se houver ADRs; com a área Arquiteto, também `revisao-well-architected` (serviço implantável), `modelagem-ameacas` (se não há modelo de ameaças e o sistema tem dados sensíveis ou vários tenants) e `requisitos-nfr` (se não há metas medíveis) | sempre, exceto scripts de 1 ou 2 arquivos |
+| 9 | Arquitetura | architecture-auditor + clean-arch (só diagnóstico e diagramas) + `check-imports.sh` se houver camadas + `codekb.py regras` (ciclos entre módulos sempre; regras se houver `.sentinela/arquitetura.yml`) + `codekb.py metricas` (acoplamento, órfãos, módulos sem teste, comparado com a base anterior) + `adr.py verificar` se houver ADRs; com a área Arquiteto, também `revisao-well-architected` (serviço implantável), `modelagem-ameacas` (se não há modelo de ameaças e o sistema tem dados sensíveis ou vários tenants) e `requisitos-nfr` (se não há metas medíveis) | sempre, exceto scripts de 1 ou 2 arquivos |
 | 10 | Frontend | frontend-auditor | há código de interface no navegador |
 | 11 | SEO | seo | o projeto gera páginas públicas indexáveis |
 | 12 | UX e usabilidade | ux-auditor | há telas ou componentes de interface |
-| 13 | Entrega e infraestrutura | devops-auditor | há Dockerfile, pipeline de CI/CD, IaC ou manifests de deploy |
+| 13 | Entrega e infraestrutura | devops-auditor (+ `check-deps.py`: importado e não declarado, declarado e não usado) | há Dockerfile, pipeline de CI/CD, IaC ou manifests de deploy |
 
 Motivo da ordem: arquitetura e engenharia primeiro. Estrutura e simplicidade (9 e 8) e contratos (4) mostram as causas; resiliência (7), estratégia de testes (5) e entrega (13) mostram se o sistema é provado e operável. Só depois vêm regressões, bugs, segurança e performance no código (1, 2, 3, 6), já lidos à luz da estrutura (um bug repetido pode ser sintoma de fronteira errada), e por fim frontend, UX e SEO.
 

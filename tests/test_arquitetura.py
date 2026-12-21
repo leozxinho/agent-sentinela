@@ -1,6 +1,7 @@
 """Regras de arquitetura (codekb.py regras), ADR verificado, gates de ameacas.md e migracao.md e validação
 sem custo do fixture."""
 import importlib.util
+import json
 import subprocess
 import sys
 
@@ -31,9 +32,59 @@ def regras(tmp_path, texto):
 
 
 # ------------------------------------------------------------ codekb regras
-def test_regras_sem_arquivo(tmp_path):
+def test_regras_sem_arquivo_confere_so_ciclos(tmp_path):
     repo_git(tmp_path, CAMADAS)
-    assert rodar("codekb.py", "regras", cwd=tmp_path).returncode == 2
+    r = rodar("codekb.py", "regras", cwd=tmp_path)
+    assert r.returncode == 0 and "só ciclos" in r.stdout
+
+
+CICLO = dict(CAMADAS, **{"app/domain/camera.py": "from app.application import casos\nclass Camera: ...\n"})
+
+
+def test_ciclo_reprova_com_ou_sem_regras(tmp_path):
+    repo_git(tmp_path, CICLO)
+    r = rodar("codekb.py", "regras", cwd=tmp_path)
+    assert r.returncode == 1 and "CICLO: app/application <-> app/domain" in r.stdout
+    assert "app/domain -> app/application em app/domain/camera.py" in r.stdout
+    r = regras(tmp_path, "regras:\n  - modulo: app/api\n    nao_pode_depender_de: [app/infra]\n")
+    assert r.returncode == 1 and "ciclos: 1" in r.stdout
+
+
+def test_metricas_orfaos_sem_teste_e_historico(tmp_path):
+    arquivos = dict(CAMADAS, **{"app/legado/velho.py": "x = 1\n", "app/api/main.py": "from app.api import rotas\n",
+                                "tests/test_dom.py": "from app.domain.camera import Camera\n"})
+    repo_git(tmp_path, arquivos)
+    assert rodar("codekb.py", "gerar", cwd=tmp_path).returncode == 0
+    inv = (tmp_path / ".sentinela" / "codekb" / "inventario.md").read_text()
+    assert "Acoplamento e sinais" in inv and "| app/domain | 1 | 0 | 0.00 |" in inv
+    r = rodar("codekb.py", "metricas", cwd=tmp_path)
+    assert r.returncode == 0
+    assert "Órfãos" in r.stdout and "app/legado" in r.stdout.split("Órfãos")[1].splitlines()[0]
+    assert "app/api" not in r.stdout.split("Órfãos")[1].splitlines()[0]  # tem ponto de entrada
+    sem = r.stdout.split("Sem teste")[1].splitlines()[0]
+    assert "app/application" in sem and "app/domain" not in sem
+    assert "Comparado com a base" in r.stdout
+    (tmp_path / "app/domain/camera.py").write_text("from app.application import casos\n")
+    r = rodar("codekb.py", "metricas", cwd=tmp_path)
+    assert "CICLO" in r.stdout and "ciclos 0 -> 1" in r.stdout
+    assert len((tmp_path / ".sentinela" / "codekb" / "historico.jsonl").read_text().splitlines()) == 1
+
+
+def test_propor_regras(tmp_path):
+    arquivos = dict(CAMADAS, **{"app/domain/camera.py": "from app.api import rotas\nclass Camera: ...\n",
+                                "app/application/casos.py": "from app.domain import camera\nfrom app.infra import db\n",
+                                "app/infra/db.py": "x = 1\n"})
+    repo_git(tmp_path, arquivos)
+    r = rodar("codekb.py", "propor-regras", cwd=tmp_path)
+    out = r.stdout
+    assert r.returncode == 0
+    assert "# SUSPEITA: app/application -> app/infra" in out and "aplicação deveria depender só do núcleo" in out
+    assert "# SUSPEITA: app/domain -> app/api" in out
+    assert not (tmp_path / ".sentinela" / "arquitetura.yml").exists()
+    assert rodar("codekb.py", "propor-regras", "--gravar", cwd=tmp_path).returncode == 0
+    r = rodar("codekb.py", "regras", cwd=tmp_path)  # o rascunho reprova justamente as suspeitas
+    assert r.returncode == 1 and "app/application -> app/infra" in r.stdout
+    assert rodar("codekb.py", "propor-regras", "--gravar", cwd=tmp_path).returncode == 1
 
 
 def test_regras_aprova_camadas_corretas(tmp_path):
@@ -209,3 +260,81 @@ def test_validar_fixture_detecta_tudo_que_e_de_script():
                        timeout=180, check=False)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "FALTOU" not in r.stdout and "APROVADO" in r.stdout
+
+
+# ------------------------------------------------------------ check-deps
+def test_deps_python(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "meu-app"\ndependencies = ["fastapi", "PyYAML>=6",'
+                                             ' "requests", "uvicorn"]\n[project.optional-dependencies]\n'
+                                             'dev = ["pytest", "httpx"]\n[tool.ruff]\nline-length = 100\n')
+    (tmp_path / "requirements-extra.txt").write_text("redis==5.0  # cache\n-r base.txt\n")
+    (tmp_path / "meu_app").mkdir()
+    (tmp_path / "meu_app" / "util.py").write_text("x = 1\n")
+    (tmp_path / "meu_app" / "main.py").write_text(
+        "import os, json\nimport yaml\nfrom fastapi import FastAPI\nfrom meu_app import util\nfrom . import util\n"
+        "import boto3\ntry:\n    import ujson\nexcept ImportError:\n    ujson = None\n")
+    (tmp_path / "Makefile").write_text("cache:\n\tpip install redis\n")
+    r = rodar("check-deps.py", cwd=tmp_path)
+    assert r.returncode == 1
+    assert "meu_app/main.py:6: importa 'boto3'" in r.stdout
+    assert "ujson" not in r.stdout and "'yaml'" not in r.stdout and "'os'" not in r.stdout
+    assert "'requests' declarado e não usado" in r.stdout and "'httpx' declarado e não usado" in r.stdout
+    for usado in ("'redis'", "'uvicorn'", "'pytest'", "'fastapi'", "'pyyaml'", "meu-app"):
+        assert usado not in r.stdout, usado
+
+
+def test_deps_js(tmp_path):
+    (tmp_path / "package.json").write_text(json.dumps({
+        "scripts": {"start": "pm2 start index.js"},
+        "dependencies": {"express": "4", "lodash": "4", "@aws-sdk/client-s3": "3", "pm2": "5"},
+        "devDependencies": {"eslint": "9", "@types/express": "4", "left-pad": "1"}}))
+    (tmp_path / "index.js").write_text("const express = require('express')\nimport fs from 'node:fs'\n"
+                                        "import path from 'path'\nimport { S3 } from '@aws-sdk/client-s3/dist'\n"
+                                        "import dayjs from 'dayjs'\nimport x from './local'\n")
+    r = rodar("check-deps.py", cwd=tmp_path)
+    assert r.returncode == 1 and "index.js:5: importa 'dayjs'" in r.stdout
+    assert "'lodash' declarado e não usado" in r.stdout and "'left-pad' declarado" in r.stdout
+    for ok in ("'express'", "'pm2'", "'eslint'", "@types/express", "client-s3", "'path'", "'fs'"):
+        assert ok not in r.stdout, ok
+
+
+def test_deps_sem_manifesto(tmp_path):
+    assert rodar("check-deps.py", cwd=tmp_path).returncode == 2
+
+
+# ------------------------------------------------------------ release.sh
+def copia_para_release(tmp_path):
+    for rel in (".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "CHANGELOG.md", "README.md",
+                "examples/ci-sem-ia.yml", ".pre-commit-hooks.yaml", "release.sh"):
+        destino = tmp_path / rel
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text((REPO / rel).read_text())
+    (tmp_path / "release.sh").chmod(0o755)
+    return json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())["version"]
+
+
+def test_release(tmp_path):
+    atual = copia_para_release(tmp_path)
+    maj, mi, pa = (int(x) for x in atual.split("."))
+    nova = f"{maj}.{mi + 1}.0"
+
+    def rel(*a):
+        return subprocess.run(["bash", str(tmp_path / "release.sh"), *a], capture_output=True, text=True,
+                              timeout=60, check=False)
+
+    assert rel("x").returncode == 2
+    assert rel(atual).returncode == 1
+    r = rel(nova)
+    assert r.returncode == 1 and "Não lançado" in r.stderr
+    ch = tmp_path / "CHANGELOG.md"
+    ch.write_text(ch.read_text().replace("# Changelog\n", "# Changelog\n\n## Não lançado\n\n", 1))
+    assert "vazia" in rel(nova).stderr
+    ch.write_text(ch.read_text().replace("## Não lançado\n\n", "## Não lançado\n\n- algo novo\n", 1))
+    r = rel(nova)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert f"git tag -a v{nova}" in r.stdout
+    assert json.loads((tmp_path / ".claude-plugin/plugin.json").read_text())["version"] == nova
+    assert f"## {nova}\n\n- algo novo" in ch.read_text()
+    for arq in ("README.md", "examples/ci-sem-ia.yml", ".pre-commit-hooks.yaml"):
+        texto = (tmp_path / arq).read_text()
+        assert f"v{atual}" not in texto and f"v{nova}" in texto, arq

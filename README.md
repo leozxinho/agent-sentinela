@@ -72,7 +72,7 @@ Os scripts rodam sozinhos, sem modelo e sem rede, para uma barreira barata em to
   # .pre-commit-config.yaml
   repos:
     - repo: https://github.com/leozxinho/agent-sentinela
-      rev: v2.8.0
+      rev: v2.9.0
       hooks:
         - id: sentinela-segredos
         - id: sentinela-varrer
@@ -218,7 +218,8 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `check-openapi.py <arquivo>` | Gate do contrato: segurança, `problem+json`, paginação, 2xx. 0 aprovado, 1 reprovado, 2 inválido |
 | `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, revisar, descongelar, pedir-aprovacao, aprovar, pular, voltar, avancar, status), `relatorio` (resumo da trilha) e `statusline`. 0 ok, 1 recusado, 2 uso inválido |
 | `memoria.py ler\|adicionar\|onde` | Memória em três níveis: organização (`~/.sentinela/org.md`), time (`.sentinela/time.md`) e projeto (`.sentinela/aprendizados.md`) |
-| `codekb.py gerar\|status\|grafo\|regras` | Base de conhecimento do repositório e **deriva arquitetural**: dependências novas entre módulos desde a última base. `status`: 0 atual, 1 desatualizada, 2 ausente. `regras`: reprova dependência entre módulos proibida em `.sentinela/arquitetura.yml` (gate de CI e pre-commit) |
+| `codekb.py gerar\|status\|grafo\|regras\|metricas\|propor-regras` | Base de conhecimento do repositório e **deriva arquitetural**: dependências novas entre módulos desde a última base. `status`: 0 atual, 1 desatualizada, 2 ausente. `regras`: reprova ciclo entre módulos (sempre) e dependência proibida em `.sentinela/arquitetura.yml` (gate de CI e pre-commit). `metricas`: acoplamento por módulo (quem depende dele, de quem ele depende, instabilidade), órfãos e módulos sem teste, comparados com a base anterior. `propor-regras [--gravar]`: rascunho do `arquitetura.yml` a partir do código atual, com as dependências suspeitas comentadas |
+| `check-deps.py [pasta]` | Dependências: importada e não declarada em manifesto reprova; declarada e não usada (nem import, nem script, nem CI) vira aviso. Python e JS/TS, sem rede |
 | `check-ameacas.py .sentinela/<feature>` | Gate do modelo de ameaças: diagrama com fronteira de confiança, STRIDE válido, toda ameaça de risco alto com mitigação ligada a um R/CA do spec ou aceite registrado |
 | `check-migracao.py .sentinela/<feature>` | Gate do plano de migração: seções obrigatórias, expandir → migrar → verificar → contrair, caminho de volta, contração separada e com pedido explícito |
 | `adr.py pasta\|lista\|novo\|status\|verificar` | ADRs: detecta a pasta e o estilo de nome, numera sem reutilizar, aplica o modelo, mantém o `index.md` e marca substituídos. `verificar`: todo ADR aceito precisa de uma regra em `arquitetura.yml` que o cite ou de um teste/script existente em "Como verificar" |
@@ -264,7 +265,11 @@ bash <scripts do sentinela>/doctor.sh          # na raiz de um projeto auditado:
 ```bash
 python3 -m pytest -q tests     # testes dos scripts e hooks (sem custo de API)
 ruff check .                    # lint (config em ruff.toml; o fixture de eval fica de fora)
+python3 evals/validar.py        # scripts x gabarito do projeto de exemplo (sem custo)
+./release.sh 2.9.0              # prepara uma versão: plugin.json, marketplace.json, CHANGELOG e tags dos exemplos
 ```
+Para lançar: escreva as mudanças no topo do `CHANGELOG.md` sob `## Não lançado`, rode `./release.sh X.Y.Z` e siga os comandos que ele imprime (ele não commita nem cria a tag).
+
 A CI (`.github/workflows/ci.yml`) roda lint, `shellcheck`, sintaxe dos scripts e os testes em cada push e pull request.
 
 ## Projeto de exemplo
