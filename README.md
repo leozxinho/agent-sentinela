@@ -71,7 +71,7 @@ Os scripts rodam sozinhos, sem modelo e sem rede, para uma barreira barata em to
   # .pre-commit-config.yaml
   repos:
     - repo: https://github.com/leozxinho/agent-sentinela
-      rev: v2.12.0
+      rev: v2.13.0
       hooks:
         - id: sentinela-segredos
         - id: sentinela-varrer

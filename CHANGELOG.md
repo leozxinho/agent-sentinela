@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 2.13.0
 
 - **Arquivos de controle protegidos (P0.1)**: `guard-escrita.py` bloqueia escrever, apagar ou mover `estado.json`, `atual`, `turno-usuario`, `ativo` e `audit.jsonl` (Write/Edit/MultiEdit/NotebookEdit e Bash: `>`, `rm`, `unlink`, `mv`, `cp`, `sed -i`, `touch`, `truncate`), e comando que recebe a chave (`~/.sentinela/chave`) como argumento. `estado.json` e `turno-usuario` passam a ter HMAC (chave em `~/.sentinela/chave`, 0600, criada no primeiro uso; `estado.json` antigo sem assinatura é aceito e assinado na próxima gravação); assinatura que não confere: recusa e evento `estado_adulterado`. `audit.jsonl` vira cadeia de hashes (campo `ant`) gravada com trava de arquivo por todos os scripts, inclusive `block-db.sh`; `estado.py verificar-trilha` aponta a primeira linha alterada. Novos `estado.py ativar` e `encerrar` substituem `date +%s > .sentinela/ativo` e `rm -f .sentinela/ativo` nas instruções do agente e do pipeline. Novo módulo `scripts/_comum.py`.
 - **`aprovar --nao-verificada` restrito (P0.2)**: só é aceito quando `install.sh` ou `install-kiro.sh` gravou `~/.sentinela/sem-hooks` (instalação sem os hooks; o `--uninstall` remove) e o projeto não tem `.sentinela/turno-usuario`; recusa vira `nao_verificada_recusada` na trilha. O agente não pode criar o marcador (bloqueado pelo `guard-escrita.py`). Aprovação não verificada aparece em destaque na linha de status, no `estado.py relatorio` e no relatório final do `--dev`.
