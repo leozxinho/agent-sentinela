@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- **Bloqueio de banco mais difícil de contornar (`block-db.sh`)**: a posição de comando agora inclui `{`, palavras do shell (`if`, `then`, `do`, `else`, `while`, `!`), `eval`, `bash -c '…'` / `sh -lc "…"`, `xargs`, `timeout`, `nohup`, `nice -n`, `stdbuf`, `watch` e caminho antes do programa (`/usr/bin/psql`, `./node_modules/.bin/prisma`). Novos padrões: cliente guardado em variável (`P=psql; $P`) e código inline que só carrega o driver (`node -e "require('pg')"`, `python -c 'import redis'`). Corrige 13 contornos que passavam; todos viraram casos em `tests/test_block_db.py`, junto com 13 vizinhos que não podem dar falso positivo. README deixa claro o limite do hook (lê o texto do comando, não impede evasão deliberada).
 - **Menos tokens por auditoria** (medido em 2 execuções reais: 44 a 46 turnos, ~4 milhões de tokens relidos de cache; base fixa de ~45 mil tokens relida a cada turno = metade do total, resultados de ferramenta = um quarto):
   - agente com `tools:` fechado (Bash, Read, Grep, Glob, Write, Edit, Skill): não herda as ferramentas de MCP da sessão;
   - `regras-comuns.md`, lido em toda execução, cai de 12 para 7 mil caracteres: o catálogo de scripts vai para `references/scripts.md`, consultado por linha;

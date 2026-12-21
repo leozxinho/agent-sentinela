@@ -62,14 +62,27 @@ if [ "$ativo" = 0 ] && [ -n "$cwd" ]; then
 fi
 [ "$ativo" = 1 ] || exit 0
 
-# Padrões (ERE, sem diferenciar maiúsculas). C = posição de comando: início ou após ; & | ( ` $(
-# com prefixos opcionais (sudo, env, VAR=valor, npx, uv run...). Assim "rg psql src" não bloqueia.
-C='(^|[;&|(`]|\$\()[[:space:]]*((sudo|env|exec|time|nice|npx|bunx|uvx|pnpm|yarn|uv[[:space:]]+run|poetry[[:space:]]+run|pipenv[[:space:]]+run|bundle[[:space:]]+exec)[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
-F='([[:space:]]|$)'
+# Padrões (ERE, sem diferenciar maiúsculas). C = posição de comando: início ou após ; & | ( { ` $(
+# com prefixos opcionais, repetíveis:
+# - wrappers: sudo, env, exec, time, nice, nohup, timeout 5, xargs -n1, npx, uv run...
+# - palavras do shell que abrem comando: if, then, do, else, elif, while, until, !
+# - shell aninhado e eval: bash -c '...', sh -lc "...", eval "..." (a aspa de abertura conta como prefixo)
+# - VAR=valor
+# e, por fim, um caminho opcional antes do programa (/usr/bin/psql, ./node_modules/.bin/prisma).
+# Assim "rg psql src" e "echo redis-cli" não bloqueiam.
+Q="['\"]"
+QE='\\?'"$Q" # aspa que pode vir escapada dentro de outra string: require(\"pg\")
+CAMINHO="([^[:space:];&|'\"]*/)?"
+C='(^|[;&|({`]|\$\()[[:space:]]*((sudo|env|exec|time|nohup|eval|npx|bunx|uvx|pnpm|yarn|uv[[:space:]]+run|poetry[[:space:]]+run|pipenv[[:space:]]+run|bundle[[:space:]]+exec|if|then|do|else|elif|while|until|!)[[:space:]]+|(nice|timeout|stdbuf|ionice|watch|xargs)[[:space:]]+(-[^[:space:]]+[[:space:]]+|[0-9][^[:space:]]*[[:space:]]+)*|(ba|z|da|k)?sh[[:space:]]+(-[A-Za-z]+[[:space:]]+)*|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|'"$Q"')*'"$CAMINHO"
+F="([[:space:];&|)}'\"]|$)"
 CLIENTES='(psql|pg_dump|pg_dumpall|pg_restore|pg_ctl|pg_isready|createdb|dropdb|mysql|mysqldump|mysqladmin|mariadb|mongosh|mongo|mongodump|mongorestore|mongoimport|redis-cli|sqlite3|sqlcmd|cqlsh|clickhouse-client|influx|cockroach)'
+DRIVERS_JS='(pg|postgres|mysql2?|mariadb|mongodb|mongoose|redis|ioredis|sqlite3|better-sqlite3|@prisma/client|knex|sequelize|typeorm|mssql|tedious|cassandra-driver|oracledb)'
+DRIVERS_PY='(psycopg2?|asyncpg|pymysql|MySQLdb|mysql\.connector|pymongo|motor|redis|sqlalchemy|sqlite3|aiosqlite|cx_Oracle|oracledb|pyodbc|duckdb)'
 padroes=(
   # clientes de banco (inclui sudo/su com opções, ex.: sudo -u postgres psql)
   "${C}${CLIENTES}${F}"
+  # nome do cliente guardado em variável para chamar depois (P=psql; \$P)
+  "(^|[;&|({[:space:]])[A-Za-z_][A-Za-z0-9_]*=${Q}?${CAMINHO}${CLIENTES}${F}"
   "${C}(sudo|su|runuser|doas)[[:space:]][^;&|]*[[:space:]]${CLIENTES}${F}"
   # migrações, seeds e sincronização de schema
   "${C}alembic[[:space:]]+(upgrade|downgrade|stamp)"
@@ -91,6 +104,9 @@ padroes=(
   "${C}(curl|wget|nc|telnet|http)[^;&|]*(postgres(ql)?|mysql|mariadb|mongodb(\+srv)?|rediss?|mssql|sqlserver|clickhouse)://"
   # conexão aberta por código inline (python -c, node -e, ruby -e...)
   "${C}(python[0-9.]*|node|ruby|php|bun|deno)[[:space:]][^;&|]*-[ce][[:space:]].*(sqlite3\.connect|psycopg2?\.connect|asyncpg\.connect|create_engine|create_async_engine|MongoClient|redis\.Redis|StrictRedis|mysql\.connector|pymysql\.connect|PrismaClient|new[[:space:]]+(Pool|Client)\()"
+  # código inline que só carrega o driver (a conexão pode vir de variável de ambiente ou do default)
+  "${C}(node|bun|deno)[[:space:]][^;&|]*-[ep][[:space:]].*((require|import)[[:space:]]*\([[:space:]]*${QE}${DRIVERS_JS}${QE}|from[[:space:]]+${QE}${DRIVERS_JS}${QE})"
+  "${C}python[0-9.]*[[:space:]][^;&|]*-c[[:space:]].*(import|from)[[:space:]]+${DRIVERS_PY}([[:space:];,.]|$)"
 )
 
 for p in "${padroes[@]}"; do

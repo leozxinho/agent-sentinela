@@ -17,6 +17,33 @@ BLOQUEIA = [
     "python -c 'import psycopg2; psycopg2.connect(\"x\")'",
     "uv run alembic upgrade head",
     "ls; sqlite3 dados.db",
+    # contornos encontrados na revisão: posição de comando além de ; & | ( $(
+    "bash -c 'psql -c select'",
+    'sh -lc "redis-cli ping"',
+    "eval psql",
+    "eval 'psql -c 1'",
+    "echo x | xargs psql",
+    "echo x | xargs -n1 -I{} mysql -e {}",
+    "if true; then psql; fi",
+    "for i in 1; do mysql; done",
+    "{ psql; }",
+    "! psql",
+    "timeout 5 psql",
+    "nice -n 10 pg_dump db",
+    "nohup psql &",
+    # caminho antes do programa
+    "/usr/bin/psql",
+    "/usr/lib/postgresql/16/bin/pg_dump db",
+    "./node_modules/.bin/prisma migrate deploy",
+    # programa guardado em variável
+    "P=psql; $P",
+    "CLI='/usr/bin/mysql'; $CLI -u root",
+    # código inline que só carrega o driver
+    "node -e \"require('pg')\"",
+    'node -e "import(\\"pg\\")"',
+    "node -e \"const { Client } = require( 'pg' ); new Client().connect()\"",
+    "python3 -c 'import redis; redis.from_url(\"x\").ping()'",
+    "python -c 'from sqlalchemy import text'",
 ]
 PASSA = [
     "rg psql src",
@@ -27,6 +54,20 @@ PASSA = [
     "echo redis-cli",
     "docker compose config",
     "python -m pytest tests/",
+    # vizinhos dos contornos acima, que não podem virar falso positivo
+    "bash -c 'pytest -q'",
+    "bash scripts/psql-backup.sh --help",
+    "eval \"$(ssh-agent)\"",
+    "ls /usr/bin/ | grep psql",
+    "git commit -m 'docs: psql e mysql no README'",
+    "if [ -f x ]; then echo psql; fi",
+    "timeout 5 pytest -q",
+    "export PGHOST=localhost",
+    "DB_CLIENT=psql_wrapper make test",
+    "node -e \"console.log(require('path').sep)\"",
+    "node -e \"require('pgp-utils')\"",
+    "python -c 'import json; print(1)'",
+    "python -c 'import redistools'",
 ]
 
 

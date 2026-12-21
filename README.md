@@ -1,6 +1,6 @@
 # sentinela
 
-Agente e skills para o Claude Code e o Kiro. Audita a qualidade de qualquer projeto e implementa features por um pipeline com gates. **Nunca acessa banco de dados**: os testes usam só mocks e fakes.
+Agente e skills para o Claude Code e o Kiro. Audita a qualidade de qualquer projeto e implementa features por um pipeline com gates. **Não acessa banco de dados**: os testes usam só mocks e fakes, e um hook bloqueia os comandos de banco enquanto ele está ativo.
 
 ## Para que serve
 
@@ -113,7 +113,9 @@ Reinicie o Claude Code. Para atualizar depois de editar os arquivos: `claude plu
 
 Se você tinha a instalação manual, remova-a para não duplicar skills: `./install.sh --uninstall` (faz backup em `~/.claude/backups/`).
 
-O plugin inclui o **hook de bloqueio de banco**. Ele só age enquanto o sentinela está ativo: arquivo `.sentinela/ativo` com menos de 12 h, criado no início e removido no fim de cada execução, ou subagente `sentinela` em execução. Ele bloqueia clientes de banco (`psql`, `mysql`, `mongosh`, `redis-cli`, `sqlite3`...), migrações e seeds (`alembic`, `prisma migrate`, `manage.py migrate`...), containers de banco, `docker compose up` e conexões em código inline. Para liberar conscientemente numa sessão, abra o Claude com `SENTINELA_ALLOW_DB=1`.
+O plugin inclui o **hook de bloqueio de banco**. Ele só age enquanto o sentinela está ativo: arquivo `.sentinela/ativo` com menos de 12 h, criado no início e removido no fim de cada execução, ou subagente `sentinela` em execução. Ele bloqueia clientes de banco (`psql`, `mysql`, `mongosh`, `redis-cli`, `sqlite3`...), migrações e seeds (`alembic`, `prisma migrate`, `manage.py migrate`...), containers de banco, `docker compose up` e conexões ou drivers carregados em código inline (`python -c`, `node -e`). Reconhece o comando também dentro de `bash -c '…'`, `eval`, `xargs`, `timeout`, `nohup`, `if/then`, laços e `{ … }`, com caminho (`/usr/bin/psql`) ou guardado em variável (`P=psql; $P`).
+
+**Limite:** o hook lê o texto do comando, então é uma trava contra o caminho comum e contra o erro honesto do modelo, não uma garantia contra evasão deliberada (um script em arquivo que abre a conexão, por exemplo, passa). A garantia de verdade é não deixar credenciais de banco ao alcance da sessão. Cada contorno encontrado vira caso em `tests/test_block_db.py`. Para liberar conscientemente numa sessão, abra o Claude com `SENTINELA_ALLOW_DB=1`.
 
 O plugin também traz o **guardião** (`guardiao.py`), um cão de guarda que roda fora do modelo durante a auditoria: bloqueia skill do sentinela fora das áreas escolhidas, bloqueia escrever o relatório à mão (ele só sai do `relatorio.py montar`) e não deixa o agente encerrar sem relatório completo e gerado pelo script, com `.sentinela/auditoria.json` válido. Fica fora do `--dev`, que já tem os gates do `estado.py`. Para desligar numa sessão: `SENTINELA_GUARDIAO=0`.
 
