@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 2.9.1
 
 - **Menu `/` só com `/sentinela:sentinela`**: as outras skills ganharam `user-invocable: false`; o agente e o modelo continuam carregando cada uma, e o pedido em texto também funciona.
 
