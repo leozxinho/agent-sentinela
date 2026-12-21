@@ -87,6 +87,14 @@ def sair(msg, codigo=1):
     sys.exit(codigo)
 
 
+def inteiro(valor, nome):
+    """Inteiro de um argumento; senão, uso inválido (saída 2) sem traceback."""
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        sair(f"uso inválido: {nome} deve ser um número inteiro (recebido: {valor!r}).", 2)
+
+
 def commit():
     try:
         r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5)
@@ -222,13 +230,15 @@ def cmd_init(args):
     if perfil not in PERFIS:
         sair(f"perfil inválido: {perfil}. Use: {', '.join(PERFIS)}", 2)
     caminho(slug)  # valida o slug antes de olhar a feature em andamento
+    if desde is not None:
+        desde = inteiro(desde, "--from")
     pausar_em_andamento(slug, substituir)
 
     if os.path.exists(caminho(slug)):
         if desde is None:
             sair(f"RECUSADO: '{slug}' já existe. Use status, ou init {slug} --from N para reabrir a partir da etapa N.")
         e = carregar(slug)
-        n = int(desde)
+        n = desde
         if n not in e["perfil_etapas"]:
             sair(f"RECUSADO: etapa {n} não faz parte do perfil {e['perfil']}.")
         for m in e["perfil_etapas"]:
@@ -539,7 +549,7 @@ def cmd_pular(args):
         sair(__doc__, 2)
     e = carregar(args[0])
     exigir_andamento(e)
-    n = int(args[1])
+    n = inteiro(args[1], "<etapa>")
     if n not in CONDICIONAIS:
         sair(f"RECUSADO: etapa {n} não é condicional. Para pular etapas, use outro perfil.")
     et = e["etapas"][str(n)]
