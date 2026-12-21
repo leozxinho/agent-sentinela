@@ -7,7 +7,11 @@ gate aprovado e, nas etapas com aprovação, com uma resposta do usuário regist
 Uso (na raiz do projeto):
   estado.py init <slug> [--perfil feature|express|bugfix|refactor|security-patch|infra] [--from N]
   estado.py status [slug]
-  estado.py gate <slug> ok|falhou "<detalhe>"
+  estado.py config <slug> teste "<comando>"         (comando de teste; {testes} = ids do testes.md na etapa 4)
+  estado.py config <slug> contrato <arq> [--base-arquivo <arq>]   (contrato versionado para o check-openapi-diff)
+  estado.py gate <slug> ok                          (roda as verificações da etapa; o resultado decide)
+  estado.py gate <slug> ok --manual "<motivo>"      (sem verificação automática; fica como gate_manual na trilha)
+  estado.py gate <slug> falhou "<detalhe>"
   estado.py pedir-aprovacao <slug> "<o que o usuário deve aprovar>"
   estado.py aprovar <slug> "<resumo da resposta do usuário>" [--nao-verificada]
   estado.py pular <slug> <etapa> "<motivo>"        (só etapas condicionais)
@@ -29,11 +33,20 @@ Arquivos de controle (só este script e os do sentinela escrevem neles; os hooks
 .sentinela/turno-usuario (hora da última resposta do usuário, assinada), .sentinela/ativo e
 .sentinela/audit.jsonl (só acréscimo, em cadeia de hashes). Chave do HMAC: ~/.sentinela/chave (0600).
 Estado com assinatura que não confere: a operação é recusada e o evento estado_adulterado vai para a trilha.
+Gate por etapa (rodado pelo script, com comando, código de saída e hash da saída gravados no estado e na trilha):
+  3: check-openapi.py .sentinela/<slug>/openapi.yaml; check-ameacas.py .sentinela/<slug> (se há ameacas.md)
+  4: comando de teste com os testes novos FALHANDO (código 1; outro código é erro de coleta); refactor: verdes
+  5 e 6: comando de teste verde, check-trace.py .sentinela/<slug> e check-openapi-diff.py no contrato configurado
+     (rota com QUEBRA só passa com "Quebra de contrato aceita: <MÉTODO> <rota>" no spec.md)
+  1 e 2: sem verificação automática (os critérios dessas etapas são aprovados pelo usuário).
+Configuração (config) só até a etapa 3: o usuário a vê no status antes de aprovar; depois fica travada.
 Saída: 0 ok | 1 recusado (motivo no stdout) | 2 uso inválido.
 """
 import hashlib
 import json
 import os
+import re
+import shlex
 import subprocess
 import sys
 import time
@@ -62,6 +75,7 @@ MAX_RODADAS = 3
 MAX_VOLTAS = 3
 VOLTAS_PERMITIDAS = {4, 5}
 RAIZ = ".sentinela"
+S = os.path.dirname(os.path.abspath(__file__))
 
 
 def sair(msg, codigo=1):
@@ -77,8 +91,8 @@ def commit():
         return None
 
 
-def auditar(evento, slug=None, etapa=None, detalhe=None, raiz=RAIZ):
-    comum.registrar(raiz, evento, slug=slug, etapa=etapa, detalhe=detalhe, commit=commit())
+def auditar(evento, slug=None, etapa=None, detalhe=None, raiz=RAIZ, **extra):
+    comum.registrar(raiz, evento, slug=slug, etapa=etapa, detalhe=detalhe, commit=commit(), **extra)
 
 
 def caminho(slug):
@@ -172,6 +186,9 @@ def mostrar(e):
         if exige_aprovacao(e) and not et.get("aprovado_em"):
             falta.append("aprovação do usuário" + (" (pedida)" if et.get("pedido_em") else ""))
         print(f"Atual: {e['atual']} {ETAPAS[e['atual']]}  Falta: {', '.join(falta) or 'nada (rode avancar)'}")
+    cfg = e.get("config") or {}
+    if cfg:
+        print("Config: " + "  ".join(f"{k}: {v}" for k, v in cfg.items()))
     if e.get("voltas"):
         print(f"Voltas: {len(e['voltas'])}/{MAX_VOLTAS} (" + "; ".join(f"{v['de']}→{v['para']}" for v in e["voltas"]) + ")")
 
@@ -232,27 +249,195 @@ def cmd_status(args):
     mostrar(carregar(slug))
 
 
-def cmd_gate(args):
-    if len(args) < 2 or args[1] not in ("ok", "falhou"):
+def cmd_config(args):
+    if len(args) < 3 or args[1] not in ("teste", "contrato"):
         sair(__doc__, 2)
     e = carregar(args[0])
     exigir_andamento(e)
-    et, detalhe = etapa_atual(e), " ".join(args[2:]) or None
-    if args[1] == "ok":
-        et["gate"] = "ok"
-        salvar(e)
-        auditar("gate_ok", e["slug"], e["atual"], detalhe)
-        print(f"Gate da etapa {e['atual']} APROVADO.")
-        return
+    if e["atual"] >= 4:
+        sair(f"RECUSADO: a configuração fica travada a partir da etapa 4 (feature na etapa {e['atual']}). "
+             f"Para mudar, o usuário reabre a feature: estado.py init {e['slug']} --from N.")
+    cfg = e.setdefault("config", {})
+    if args[1] == "teste":
+        cfg["teste"] = " ".join(args[2:])
+    else:
+        resto = args[3:]
+        cfg["contrato"] = args[2]
+        cfg.pop("contrato_base", None)
+        if resto[:1] == ["--base-arquivo"] and len(resto) == 2:
+            cfg["contrato_base"] = resto[1]
+        elif resto:
+            sair(__doc__, 2)
+    salvar(e)
+    auditar("config", e["slug"], e["atual"], json.dumps(cfg, ensure_ascii=False))
+    print("Config: " + "  ".join(f"{k}: {v}" for k, v in cfg.items()))
+
+
+def ids_testes(pasta):
+    """Testes citados no testes.md (| CA1 | tests/x.py::test_y | ...), para o {testes} do comando de teste."""
+    try:
+        with open(os.path.join(pasta, "testes.md"), encoding="utf-8") as f:
+            texto = f.read()
+    except OSError:
+        return ""
+    ids = re.findall(r"^\|\s*[A-Z]+\d+\s*\|\s*`?([^|`\s]+)`?\s*\|", texto, re.M)
+    return " ".join(shlex.quote(i) for i in dict.fromkeys(ids))
+
+
+def exige_zero(codigo, _saida):
+    return codigo == 0, f"saída {codigo}"
+
+
+def testes_verdes(codigo, _saida):
+    return codigo == 0, "testes passaram" if codigo == 0 else f"testes falharam (saída {codigo})"
+
+
+def testes_vermelhos(codigo, _saida):
+    if codigo == 1:
+        return True, "testes falham, como esperado (vermelho)"
+    if codigo == 0:
+        return False, "testes passaram: na etapa 4 os testes novos devem falhar (vermelho) pelo comportamento ausente"
+    return False, f"saída {codigo}: erro de execução ou coleta, não falha de teste; corrija até falhar pelo motivo certo"
+
+
+def quebras_aceitas(pasta):
+    def avaliar(codigo, saida):
+        if codigo == 0:
+            return True, "sem quebra de contrato"
+        if codigo != 1:
+            return False, f"erro ao comparar contratos (saída {codigo})"
+        try:
+            achados = json.loads(saida[saida.index("{"):]).get("achados", [])
+        except ValueError:
+            return False, "saída do check-openapi-diff ilegível"
+        try:
+            with open(os.path.join(pasta, "spec.md"), encoding="utf-8") as f:
+                spec = f.read()
+        except OSError:
+            spec = ""
+        aceitas = {" ".join(m.split()) for m in re.findall(r"Quebra de contrato aceita:\s*([A-Z]+\s+\S+)", spec)}
+        quebras = sorted({" ".join(a["rota"].split()) for a in achados if a.get("nivel") == "QUEBRA"})
+        faltam = [q for q in quebras if q not in aceitas]
+        if faltam:
+            return False, f"quebra de contrato sem aceite no spec.md: {', '.join(faltam)}"
+        return True, f"quebras aceitas no spec.md: {', '.join(quebras)}"
+    return avaliar
+
+
+def verificacoes(e):
+    """([(comando, avaliador)], [avisos], erro): o que o gate da etapa atual roda."""
+    n, pasta, cfg, py = e["atual"], os.path.join(RAIZ, e["slug"]), e.get("config") or {}, sys.executable
+    itens, avisos = [], []
+    if n == 3:
+        itens.append(([py, os.path.join(S, "check-openapi.py"), os.path.join(pasta, "openapi.yaml")], exige_zero))
+        if os.path.exists(os.path.join(pasta, "ameacas.md")):
+            itens.append(([py, os.path.join(S, "check-ameacas.py"), pasta], exige_zero))
+    elif n in (4, 5, 6):
+        teste = cfg.get("teste")
+        if not teste:
+            return [], [], (f"sem comando de teste configurado: rode estado.py config {e['slug']} teste \"<comando>\" "
+                            "(só até a etapa 3; depois, o usuário reabre a feature) ou gate ok --manual \"<motivo>\"")
+        if n == 4:
+            avaliar = testes_verdes if e["perfil"] == "refactor" else testes_vermelhos
+            itens.append((teste.replace("{testes}", ids_testes(pasta)).strip(), avaliar))
+        else:
+            itens.append((teste.replace("{testes}", "").strip(), testes_verdes))
+            itens.append(([py, os.path.join(S, "check-trace.py"), pasta], exige_zero))
+            if cfg.get("contrato"):
+                cmd = [py, os.path.join(S, "check-openapi-diff.py"), cfg["contrato"], "--json"]
+                if cfg.get("contrato_base"):
+                    cmd += ["--base-arquivo", cfg["contrato_base"]]
+                itens.append((cmd, quebras_aceitas(pasta)))
+            elif 3 in e["perfil_etapas"] and e["etapas"]["3"]["status"] != "pulada":
+                return [], [], (f"a feature tem contrato (etapa 3) e nenhum contrato configurado para o "
+                                f"check-openapi-diff.py: rode estado.py config {e['slug']} contrato <arquivo> "
+                                "[--base-arquivo <base>] antes da etapa 4, ou gate ok --manual \"<motivo>\"")
+            else:
+                avisos.append("check-openapi-diff.py: pulado (feature sem contrato HTTP)")
+    return itens, avisos, None
+
+
+def rodar_verificacao(comando):
+    raiz = os.path.dirname(os.path.abspath(RAIZ))
+    try:
+        tempo = int(os.environ.get("SENTINELA_GATE_TIMEOUT", "1800"))
+    except ValueError:
+        tempo = 1800
+    try:
+        r = subprocess.run(comando, shell=isinstance(comando, str), capture_output=True, text=True, cwd=raiz,
+                           stdin=subprocess.DEVNULL, timeout=tempo)
+        codigo, saida = r.returncode, (r.stdout or "") + (r.stderr or "")
+    except subprocess.TimeoutExpired:
+        codigo, saida = 124, f"tempo esgotado ({tempo} s)"
+    except OSError as ex:
+        codigo, saida = 127, str(ex)
+    texto = comando if isinstance(comando, str) else shlex.join(
+        os.path.relpath(c, raiz) if os.path.isabs(c) and c.startswith(raiz) else c for c in comando)
+    if not isinstance(comando, str):
+        texto = texto.replace(sys.executable, "python3").replace(S + os.sep, "$S/")
+    return {"comando": texto, "codigo": codigo,
+            "saida_sha256": hashlib.sha256(saida.encode("utf-8", "replace")).hexdigest()}, saida
+
+
+def gate_falhou(e, et, detalhe, registros=None):
     et["gate"], et["tentativas"] = "falhou", et["tentativas"] + 1
-    auditar("gate_falhou", e["slug"], e["atual"], detalhe)
+    auditar("gate_falhou", e["slug"], e["atual"], detalhe, **({"verificacoes": registros} if registros else {}))
     if et["tentativas"] >= MAX_TENTATIVAS:
         e["status"] = "bloqueada"
         salvar(e)
         auditar("bloqueada", e["slug"], e["atual"], f"{MAX_TENTATIVAS} falhas de gate")
         sair(f"BLOQUEADA na etapa {e['atual']}: {MAX_TENTATIVAS} falhas de gate. Pare e reporte ao usuário.")
     salvar(e)
-    print(f"Gate da etapa {e['atual']} REPROVADO (tentativa {et['tentativas']}/{MAX_TENTATIVAS}). Corrija na mesma etapa.")
+    sair(f"Gate da etapa {e['atual']} REPROVADO (tentativa {et['tentativas']}/{MAX_TENTATIVAS}). Corrija na mesma etapa.")
+
+
+def cmd_gate(args):
+    if len(args) < 2 or args[1] not in ("ok", "falhou"):
+        sair(__doc__, 2)
+    e = carregar(args[0])
+    exigir_andamento(e)
+    et, resto = etapa_atual(e), args[2:]
+    if args[1] == "falhou":
+        print(f"Gate da etapa {e['atual']}: falha declarada.")
+        gate_falhou(e, et, " ".join(resto) or None)
+    if "--manual" in resto:
+        motivo = " ".join(a for a in resto if a != "--manual").strip()
+        if not motivo:
+            sair('uso: estado.py gate <slug> ok --manual "<motivo>" (o motivo é obrigatório)', 2)
+        et.update(gate="ok", gate_manual=motivo)
+        et.pop("verificacoes", None)
+        salvar(e)
+        auditar("gate_manual", e["slug"], e["atual"], motivo)
+        print(f"Gate da etapa {e['atual']} APROVADO MANUALMENTE (sem verificação automática): {motivo}. "
+              "Fica em destaque na trilha e no relatório.")
+        return
+    itens, avisos, erro = verificacoes(e)
+    if erro:
+        print(f"✘ {erro}")
+        gate_falhou(e, et, erro)
+    registros, falhas = [], []
+    for comando, avaliar in itens:
+        reg, saida = rodar_verificacao(comando)
+        ok, msg = avaliar(reg["codigo"], saida)
+        registros.append(reg)
+        print(f"{'✔' if ok else '✘'} {reg['comando']}: {msg}")
+        if not ok:
+            falhas.append(f"{reg['comando']}: {msg}")
+            cauda = saida.strip().splitlines()[-15:]
+            if cauda:
+                print("  " + "\n  ".join(cauda))
+    for a in avisos:
+        print(f"· {a}")
+    et["verificacoes"] = registros
+    et.pop("gate_manual", None)
+    if falhas:
+        gate_falhou(e, et, "; ".join(falhas)[:500], registros)
+    if not itens:
+        print(f"Etapa {e['atual']}: sem verificação automática; os critérios são aprovados pelo usuário.")
+    et["gate"] = "ok"
+    salvar(e)
+    auditar("gate_ok", e["slug"], e["atual"], "; ".join(avisos) or None, verificacoes=registros)
+    print(f"Gate da etapa {e['atual']} APROVADO.")
 
 
 def cmd_pedir(args):
@@ -499,6 +684,9 @@ def cmd_relatorio(args):
         print("  gates reprovados por etapa: " + (", ".join(f"{k}: {v}" for k, v in sorted(falhas.items())) or "nenhum"))
         print(f"  aprovações: {conta.get('aprovada_pelo_usuario', 0)} verificadas, "
               f"{conta.get('aprovacao_nao_verificada', 0)} não verificadas")
+        manuais = [f"{e.get('etapa')} ({e.get('detalhe', '')})" for e in ev if e["evento"] == "gate_manual"]
+        if manuais:
+            print(f"  ATENÇÃO: gate manual na etapa {', '.join(manuais)}: sem verificação automática.")
         nao_verif = [str(e.get("etapa")) for e in ev if e["evento"] == "aprovacao_nao_verificada"]
         if nao_verif:
             print(f"  ATENÇÃO: aprovação NÃO verificada (sem hook, a resposta do usuário não foi registrada) na "
@@ -591,7 +779,7 @@ def cmd_statusline(_):
         return
 
 
-COMANDOS = {"init": cmd_init, "status": cmd_status, "gate": cmd_gate, "pedir-aprovacao": cmd_pedir,
+COMANDOS = {"init": cmd_init, "status": cmd_status, "gate": cmd_gate, "config": cmd_config, "pedir-aprovacao": cmd_pedir,
             "aprovar": cmd_aprovar, "pular": cmd_pular, "avancar": cmd_avancar, "bloquear": cmd_bloquear,
             "evento": cmd_evento, "relatorio": cmd_relatorio, "hook-turno": cmd_hook_turno,
             "revisar": cmd_revisar, "descongelar": cmd_descongelar, "voltar": cmd_voltar,

@@ -64,7 +64,7 @@ def test_perfil_express_e_conclusao(projeto, estado):
     estado("avancar", "f")
     assert ler(projeto, "f")["atual"] == 4
     for _ in range(3):
-        estado("gate", "f", "ok")
+        estado("gate", "f", "ok", "--manual", "mecânica do teste")
         estado("avancar", "f")
     assert ler(projeto, "f")["status"] == "concluida"
     assert not (projeto / ".sentinela" / "atual").exists()

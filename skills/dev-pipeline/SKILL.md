@@ -38,7 +38,8 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
 ## Regras do fluxo
 1. **O estado é do script, não seu.** `$S/estado.py` (rode na raiz do projeto com `python3`) decide a etapa atual e recusa avanço sem gate aprovado ou sem aprovação do usuário. Não edite `estado.json` à mão. Recusa do script: cumpra o que falta; não contorne.
    - Início: `estado.py init <slug> --perfil <p>` (retomar: `estado.py status <slug>`; reabrir: `estado.py init <slug> --from N`).
-   - Fim de cada etapa: rode o gate; resultado com `estado.py gate <slug> ok|falhou "<detalhe>"`. Na terceira falha o script marca BLOQUEADA: **pare** e reporte.
+   - Etapa 1: registre o comando de teste do projeto com `estado.py config <slug> teste "<comando>"` (`{testes}` vira os testes do `testes.md` na Etapa 4) e, se a feature tem contrato HTTP, `estado.py config <slug> contrato <arquivo versionado> [--base-arquivo .sentinela/<slug>/contrato-base.json]` até a Etapa 3. A partir da Etapa 4 a configuração fica travada.
+   - Fim de cada etapa: `estado.py gate <slug> ok` **roda** as verificações da etapa (3: `check-openapi.py`, `check-ameacas.py`; 4: testes novos vermelhos, verdes no perfil refactor; 5 e 6: testes verdes, `check-trace.py`, `check-openapi-diff.py`) e grava comando, saída e hash; o resultado decide. Critério que não é automático e falhou: `estado.py gate <slug> falhou "<detalhe>"`. Verificação impossível no ambiente: `estado.py gate <slug> ok --manual "<motivo>"`, que fica em destaque na trilha e no relatório final. Na terceira falha o script marca BLOQUEADA: **pare** e reporte.
    - Etapas 1, 2 e 3: `estado.py pedir-aprovacao <slug> "<o que aprovar>"`, pergunte ao usuário e **espere a resposta**. Depois `estado.py aprovar <slug> "<resumo da resposta>"`. O script só aceita se houve resposta do usuário depois do pedido (registrada por hook). Sem os hooks (instalação manual ou atalho `/sentinela` do Kiro), use `--nao-verificada` **só depois da resposta real do usuário**; o script só aceita a opção quando o instalador marcou a instalação sem hooks e `.sentinela/turno-usuario` não existe. Fica marcado na trilha, na linha de status e no relatório final. Pedido de mudança: ajuste, rode o gate e peça de novo.
    - Avanço: `estado.py avancar <slug>`. Etapa 3 sem HTTP: `estado.py pular <slug> 3 "<motivo>"`.
    - **Volta controlada**: quando a causa raiz de uma falha está numa etapa anterior (teste da Etapa 6 falha por erro de implementação; a implementação mostra que a modelagem está errada), `estado.py voltar <slug> 5|4 "<causa raiz>"`. No máximo 3 voltas por feature; a quarta bloqueia. Não "conserte" mudando testes ou portas para caber.
@@ -114,7 +115,7 @@ Etapas: <saída de estado.py status>
 Rastreabilidade: <resumo de check-trace.py>
 Arquivos criados/alterados: <lista>
 Testes: <comando> -> <resultado>; cobertura dos módulos novos: <x% ou não medida>
-Gates: <lista com resultado>
+Gates: <lista com resultado; gates manuais em destaque, da linha ATENÇÃO de estado.py relatorio <slug>>
 Revisões independentes: <etapa: veredito, rodadas, pendências>
 Aprovações NÃO verificadas: <etapas, da linha ATENÇÃO de estado.py relatorio <slug>, ou nenhuma>
 Voltas: <n>/3 (<de→para: causa>)

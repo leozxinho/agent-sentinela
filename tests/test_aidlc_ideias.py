@@ -19,7 +19,7 @@ def ate_etapa(estado, projeto, n, perfil="feature"):
         if atual == 3:
             assert estado("pular", "f", "3", "sem HTTP").returncode == 0
             continue
-        assert estado("gate", "f", "ok").returncode == 0
+        assert estado("gate", "f", "ok", "--manual", "mecânica do teste").returncode == 0
         if atual in (1, 2, 3):
             estado("pedir-aprovacao", "f", "x")
             responder(projeto)
@@ -35,7 +35,7 @@ def artefato(projeto, nome="dominio.py", texto="class Camera: ...\n"):
 
 def test_etapa_com_revisao_exige_revisao_antes_de_avancar(estado, projeto):
     ate_etapa(estado, projeto, 4)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     r = estado("avancar", "f")
     assert r.returncode == 1 and "revisão independente" in r.stdout
     assert "revisão independente" in estado("status", "f").stdout
@@ -43,7 +43,7 @@ def test_etapa_com_revisao_exige_revisao_antes_de_avancar(estado, projeto):
 
 def test_revisao_pronto_congela_e_hash_muda_recusa(estado, projeto):
     ate_etapa(estado, projeto, 4)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     a = artefato(projeto)
     assert estado("revisar", "f", "pronto", "ok", a).returncode == 0
     (projeto / a).write_text("class Camera: mudou\n")
@@ -58,14 +58,14 @@ def test_revisao_pronto_congela_e_hash_muda_recusa(estado, projeto):
 def test_revisao_exige_gate_e_artefato_existente(estado, projeto):
     ate_etapa(estado, projeto, 4)
     assert "gate" in estado("revisar", "f", "pronto", "x", "nao.py").stdout
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     assert estado("revisar", "f", "pronto", "x", "nao.py").returncode == 2
     assert estado("revisar", "f", "pronto", "x", "../fora.py").returncode == 2
 
 
 def test_tres_nao_pronto_viram_pendencias_que_exigem_aprovacao(estado, projeto):
     ate_etapa(estado, projeto, 4)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     a = artefato(projeto)
     for _ in range(2):
         assert "NÃO PRONTO" in estado("revisar", "f", "nao-pronto", "faltou", a).stdout
@@ -82,7 +82,7 @@ def test_tres_nao_pronto_viram_pendencias_que_exigem_aprovacao(estado, projeto):
 
 def test_etapa_3_revisao_antes_do_pedido_de_aprovacao(estado, projeto):
     ate_etapa(estado, projeto, 3)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     r = estado("pedir-aprovacao", "f", "contrato")
     assert r.returncode == 1 and "revisão independente" in r.stdout
     a = artefato(projeto, "openapi.yaml", "openapi: 3.1.0\n")
@@ -96,7 +96,7 @@ def test_etapa_3_revisao_antes_do_pedido_de_aprovacao(estado, projeto):
 
 def test_descongelar_descarta_revisao_e_gate(estado, projeto):
     ate_etapa(estado, projeto, 4)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     estado("revisar", "f", "pronto", "ok", artefato(projeto))
     assert estado("descongelar", "f", "usuário pediu mudança").returncode == 0
     st = json.loads((projeto / ".sentinela" / "f" / "estado.json").read_text())
@@ -105,7 +105,7 @@ def test_descongelar_descarta_revisao_e_gate(estado, projeto):
 
 def test_perfis_sem_revisao_nao_exigem(estado, projeto):
     ate_etapa(estado, projeto, 4, perfil="express")
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     assert estado("avancar", "f").returncode == 0
     assert estado("revisar", "f", "pronto", "x", artefato(projeto)).returncode == 1
 
@@ -126,7 +126,7 @@ def hook(projeto, ferramenta, entrada):
 
 def test_guard_bloqueia_artefato_congelado_mesmo_na_etapa_4(estado, projeto):
     ate_etapa(estado, projeto, 4)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     a = artefato(projeto)
     assert hook(projeto, "Write", {"file_path": str(projeto / a)}).returncode == 0  # antes da revisão: livre
     estado("revisar", "f", "pronto", "ok", a)
@@ -141,7 +141,7 @@ def test_guard_bloqueia_artefato_congelado_mesmo_na_etapa_4(estado, projeto):
 
 def test_guard_congela_artefato_dentro_de_sentinela(estado, projeto):
     ate_etapa(estado, projeto, 3)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     spec = projeto / ".sentinela" / "f" / "openapi.yaml"
     spec.write_text("openapi: 3.1.0\n")
     estado("revisar", "f", "pronto", "ok", ".sentinela/f/openapi.yaml")
@@ -157,7 +157,7 @@ def test_voltar_reabre_e_limita(estado, projeto):
     for i in range(3):
         r = estado("voltar", "f", "5", f"causa {i}")
         assert r.returncode == 0 and "Voltas:" in r.stdout
-        estado("gate", "f", "ok")
+        estado("gate", "f", "ok", "--manual", "mecânica do teste")
         estado("avancar", "f")
     r = estado("voltar", "f", "5", "quarta")
     assert r.returncode == 1 and "BLOQUEADA" in r.stdout
@@ -175,7 +175,7 @@ def test_voltar_para_4_reabre_4_e_5(estado, projeto):
 def test_statusline(estado, projeto):
     assert rodar("estado.py", "statusline", entrada={"workspace": {"current_dir": str(projeto)}}).stdout == ""
     ate_etapa(estado, projeto, 3)
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     sub = projeto / "src"
     sub.mkdir()
     r = rodar("estado.py", "statusline", entrada={"workspace": {"current_dir": str(sub)}})
@@ -328,6 +328,6 @@ def test_ponte_aidlc(tmp_path):
 
 def test_migracao_exige_revisao_no_plano(estado, projeto):
     ate_etapa(estado, projeto, 2, perfil="migracao")
-    estado("gate", "f", "ok")
+    estado("gate", "f", "ok", "--manual", "mecânica do teste")
     r = estado("pedir-aprovacao", "f", "plano")
     assert r.returncode == 1 and "revisão independente" in r.stdout
