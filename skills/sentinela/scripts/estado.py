@@ -6,7 +6,8 @@ gate aprovado e, nas etapas com aprovação, com uma resposta do usuário regist
 
 Uso (em qualquer pasta do projeto: a raiz é a pasta com .sentinela/ mais próxima acima, senão a raiz do
 git, senão a pasta atual; caminhos de arquivo nos argumentos são relativos à pasta atual):
-  estado.py init <slug> [--perfil feature|express|bugfix|refactor|security-patch|infra] [--from N]
+  estado.py init <slug> [--perfil feature|express|bugfix|refactor|security-patch|infra] [--from N] [--substituir]
+                                                    (outra feature em andamento: recusa; --substituir a pausa)
   estado.py status [slug]
   estado.py config <slug> teste "<comando>"         (comando de teste; {testes} = ids do testes.md na etapa 4)
   estado.py config <slug> contrato <arq> [--base-arquivo <arq>]   (contrato versionado para o check-openapi-diff)
@@ -206,11 +207,13 @@ def mostrar(e):
 def cmd_init(args):
     if not args:
         sair(__doc__, 2)
-    slug, perfil, desde = args[0], "feature", None
+    slug, perfil, desde, substituir = args[0], "feature", None, False
     resto = args[1:]
     while resto:
         op = resto.pop(0)
-        if op.startswith("--perfil"):
+        if op == "--substituir":
+            substituir = True
+        elif op.startswith("--perfil"):
             perfil = op.split("=", 1)[1] if "=" in op else (resto.pop(0) if resto else "")
         elif op.startswith("--from"):
             desde = op.split("=", 1)[1] if "=" in op else (resto.pop(0) if resto else "")
@@ -218,6 +221,8 @@ def cmd_init(args):
             sair(f"opção desconhecida: {op}", 2)
     if perfil not in PERFIS:
         sair(f"perfil inválido: {perfil}. Use: {', '.join(PERFIS)}", 2)
+    caminho(slug)  # valida o slug antes de olhar a feature em andamento
+    pausar_em_andamento(slug, substituir)
 
     if os.path.exists(caminho(slug)):
         if desde is None:
@@ -247,6 +252,27 @@ def cmd_init(args):
     with open(os.path.join(RAIZ, "atual"), "w", encoding="utf-8") as f:
         f.write(slug + "\n")
     mostrar(e)
+
+
+def pausar_em_andamento(slug, substituir):
+    """Outra feature em andamento: recusa, ou com --substituir a pausa e registra na trilha."""
+    try:
+        with open(os.path.join(RAIZ, "atual"), encoding="utf-8") as f:
+            anterior = f.read().strip()
+    except FileNotFoundError:
+        return
+    if not anterior or anterior == slug or not os.path.exists(caminho(anterior)):
+        return
+    e = carregar(anterior)
+    if e["status"] != "em_andamento":
+        return
+    if not substituir:
+        sair(f"RECUSADO: a feature '{anterior}' está em andamento (etapa {e['atual']}). Termine-a, bloqueie-a, ou "
+             f"rode init {slug} --substituir para pausá-la (retomar depois: init {anterior} --from N --substituir).")
+    e["status"] = "pausada"
+    salvar(e)
+    auditar("pausada", anterior, e["atual"], f"substituída por {slug}")
+    print(f"Feature '{anterior}' PAUSADA na etapa {e['atual']}.")
 
 
 def cmd_status(args):
