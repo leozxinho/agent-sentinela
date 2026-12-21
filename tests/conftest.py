@@ -15,6 +15,32 @@ REPO = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO / "skills" / "sentinela" / "scripts"
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _home_isolado(tmp_path_factory):
+    """HOME temporário: a chave do HMAC (~/.sentinela/chave) nunca vai para o HOME real de quem roda os testes."""
+    antigo = os.environ.get("HOME")
+    os.environ["HOME"] = str(tmp_path_factory.mktemp("home"))
+    yield
+    if antigo is not None:
+        os.environ["HOME"] = antigo
+
+
+def comum():
+    """Módulo _comum.py dos scripts, carregado no processo do teste (mesmo HOME isolado)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_comum", SCRIPTS / "_comum.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def gravar_estado(projeto, slug, dados):
+    """Grava um estado.json assinado, como o estado.py faria (para testes que montam o estado à mão)."""
+    pasta = projeto / ".sentinela" / slug
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "estado.json").write_text(json.dumps(comum().assinar_estado(dados), ensure_ascii=False, indent=2))
+
+
 def rodar(script, *args, entrada=None, cwd=None, env=None):
     caminho = SCRIPTS / script
     cmd = [sys.executable, str(caminho)] if script.endswith(".py") else ["bash", str(caminho)]

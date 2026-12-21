@@ -115,8 +115,7 @@ for p in "${padroes[@]}"; do
     dir="${cwd:-$PWD}"
     while [ -n "$dir" ] && [ "$dir" != "/" ]; do
       if [ -d "$dir/.sentinela" ]; then
-        python3 -c 'import json, sys; print(json.dumps({"ts": sys.argv[1], "evento": "banco_bloqueado", "detalhe": sys.argv[2]}, ensure_ascii=False))' \
-          "$(date -Iseconds)" "$cmd" >>"$dir/.sentinela/audit.jsonl" 2>/dev/null
+        python3 "$(dirname "$0")/_comum.py" registrar "$dir/.sentinela" banco_bloqueado "$cmd" 2>/dev/null
         break
       fi
       dir="$(dirname "$dir")"

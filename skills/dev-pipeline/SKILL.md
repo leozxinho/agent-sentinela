@@ -51,7 +51,7 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
 7. Memória: leia `python3 $S/memoria.py ler` na Etapa 1 (organização, time e projeto; o mais específico vence, exceto `[obrigatório]` da organização). Quando o usuário corrigir algo num gate de aprovação que valha para outras features, proponha a regra e o nível (regras-comuns, seção Memória).
 8. Nunca faça commit; não use comandos git destrutivos.
 9. Siga `../sentinela/references/regras-comuns.md`. Sem acesso a banco, nem de teste (seção Banco de dados): persistência só com fakes do repositório ou mocks da sessão/driver. Nada de migrações nem seeds.
-10. Scripts dos gates em `../sentinela/scripts/` (chame de `$S`). Ao iniciar: `mkdir -p .sentinela && date +%s > .sentinela/ativo` (liga os bloqueios). Ao terminar ou ficar BLOQUEADA: `rm -f .sentinela/ativo`.
+10. Scripts dos gates em `../sentinela/scripts/` (chame de `$S`). Ao iniciar: `python3 $S/estado.py ativar` (liga os bloqueios). Ao terminar ou ficar BLOQUEADA: `python3 $S/estado.py encerrar`. Arquivos de controle (`ativo`, `atual`, `turno-usuario`, `estado.json`, `audit.jsonl`) só mudam pelos scripts.
 
 ## Etapa 1: Diagnóstico e escopo
 - **Skill:** project-orchestrator (com a descrição da feature), partindo da **base de conhecimento** (skill `base-de-conhecimento`: `codekb.py status`; atual, leia em vez de explorar; desatualizada, atualize só o que mudou).

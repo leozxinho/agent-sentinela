@@ -18,11 +18,17 @@ Uso (na raiz do projeto):
   estado.py bloquear <slug> "<motivo>"
   estado.py evento <tipo> "<detalhe>"               (registro livre na trilha)
   estado.py relatorio [slug]                        (resumo da trilha: gates, aprovações, bloqueios, duração)
+  estado.py ativar                                  (liga os hooks do sentinela: grava .sentinela/ativo)
+  estado.py encerrar                                (desliga: remove .sentinela/ativo e registra na trilha)
+  estado.py verificar-trilha [arquivo]              (confere a cadeia de hashes do audit.jsonl)
   estado.py hook-turno                              (hook: marca resposta do usuário; lê o payload no stdin)
   estado.py statusline                              (linha de status do Claude Code; lê o payload no stdin)
 
-Arquivos: .sentinela/<slug>/estado.json, .sentinela/atual (feature em andamento),
-.sentinela/turno-usuario (hora da última resposta do usuário), .sentinela/audit.jsonl (só acréscimo).
+Arquivos de controle (só este script e os do sentinela escrevem neles; os hooks bloqueiam o resto):
+.sentinela/<slug>/estado.json (assinado com HMAC), .sentinela/atual (feature em andamento),
+.sentinela/turno-usuario (hora da última resposta do usuário, assinada), .sentinela/ativo e
+.sentinela/audit.jsonl (só acréscimo, em cadeia de hashes). Chave do HMAC: ~/.sentinela/chave (0600).
+Estado com assinatura que não confere: a operação é recusada e o evento estado_adulterado vai para a trilha.
 Saída: 0 ok | 1 recusado (motivo no stdout) | 2 uso inválido.
 """
 import hashlib
@@ -32,6 +38,10 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _comum as comum  # noqa: E402
 
 ETAPAS = {1: "diagnostico", 2: "desafio", 3: "contrato", 4: "modelagem", 5: "implementacao", 6: "validacao"}
 COM_APROVACAO = {1, 2, 3}
@@ -68,11 +78,7 @@ def commit():
 
 
 def auditar(evento, slug=None, etapa=None, detalhe=None, raiz=RAIZ):
-    os.makedirs(raiz, exist_ok=True)
-    linha = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "evento": evento, "slug": slug,
-             "etapa": etapa, "detalhe": detalhe, "commit": commit()}
-    with open(os.path.join(raiz, "audit.jsonl"), "a", encoding="utf-8") as f:
-        f.write(json.dumps({k: v for k, v in linha.items() if v is not None}, ensure_ascii=False) + "\n")
+    comum.registrar(raiz, evento, slug=slug, etapa=etapa, detalhe=detalhe, commit=commit())
 
 
 def caminho(slug):
@@ -82,16 +88,24 @@ def caminho(slug):
 def carregar(slug):
     try:
         with open(caminho(slug), encoding="utf-8") as f:
-            return json.load(f)
+            e = json.load(f)
     except FileNotFoundError:
         sair(f"RECUSADO: feature '{slug}' não iniciada. Rode: estado.py init {slug}")
+    except ValueError:
+        e = None
+    if not comum.estado_valido(e, caminho(slug)):
+        auditar("estado_adulterado", slug, detalhe=f"{caminho(slug)}: assinatura não confere")
+        sair(f"RECUSADO: estado adulterado: {caminho(slug)} foi alterado por fora do estado.py (assinatura não "
+             "confere). Nada foi feito. Pare e mostre ao usuário; só ele pode descartar a feature (apagar "
+             f".sentinela/{slug}/ fora do agente) e recomeçar com init.")
+    return e
 
 
 def salvar(e):
     os.makedirs(os.path.dirname(caminho(e["slug"])), exist_ok=True)
     tmp = caminho(e["slug"]) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(e, f, indent=2, ensure_ascii=False)
+        json.dump(comum.assinar_estado(e), f, indent=2, ensure_ascii=False)
     os.replace(tmp, caminho(e["slug"]))
 
 
@@ -262,10 +276,10 @@ def cmd_pedir(args):
 
 
 def ultimo_turno():
-    try:
-        return float(open(os.path.join(RAIZ, "turno-usuario"), encoding="utf-8").read().strip())
-    except (FileNotFoundError, ValueError):
-        return 0.0
+    quando, valido = comum.ler_turno(os.path.dirname(os.path.abspath(RAIZ)))
+    if not valido:
+        auditar("estado_adulterado", detalhe="turno-usuario com assinatura que não confere")
+    return quando
 
 
 def cmd_aprovar(args):
@@ -495,13 +509,39 @@ def cmd_hook_turno(_):
     while True:
         if os.path.isfile(os.path.join(d, RAIZ, "atual")):
             with open(os.path.join(d, RAIZ, "turno-usuario"), "w", encoding="utf-8") as f:
-                f.write(f"{time.time()}\n")
+                f.write(comum.texto_turno(d, time.time()))
             break
         pai = os.path.dirname(d)
         if pai == d:
             break
         d = pai
     sys.exit(0)
+
+
+def cmd_ativar(_):
+    os.makedirs(RAIZ, exist_ok=True)
+    with open(os.path.join(RAIZ, "ativo"), "w", encoding="utf-8") as f:
+        f.write(f"{int(time.time())}\n")
+    auditar("sentinela_ativado")
+    print("Sentinela ativo: bloqueio de banco, travas de escrita e guardião ligados (até 'estado.py encerrar').")
+
+
+def cmd_encerrar(_):
+    try:
+        os.remove(os.path.join(RAIZ, "ativo"))
+    except FileNotFoundError:
+        sair("Sentinela já estava inativo.", 0)
+    auditar("sentinela_encerrado")
+    print("Sentinela encerrado.")
+
+
+def cmd_verificar_trilha(args):
+    arq = args[0] if args else os.path.join(RAIZ, "audit.jsonl")
+    total, legado, problema = comum.verificar_trilha(arq)
+    if problema:
+        sair(f"ADULTERADA: {arq}, linha {problema[0]}: {problema[1]}.")
+    print(f"Trilha íntegra: {total} linha(s)" + (f", {legado} anteriores à cadeia (não conferidas)" if legado else "")
+          + ".")
 
 
 def cmd_statusline(_):
@@ -539,7 +579,8 @@ COMANDOS = {"init": cmd_init, "status": cmd_status, "gate": cmd_gate, "pedir-apr
             "aprovar": cmd_aprovar, "pular": cmd_pular, "avancar": cmd_avancar, "bloquear": cmd_bloquear,
             "evento": cmd_evento, "relatorio": cmd_relatorio, "hook-turno": cmd_hook_turno,
             "revisar": cmd_revisar, "descongelar": cmd_descongelar, "voltar": cmd_voltar,
-            "statusline": cmd_statusline}
+            "statusline": cmd_statusline, "ativar": cmd_ativar, "encerrar": cmd_encerrar,
+            "verificar-trilha": cmd_verificar_trilha}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:

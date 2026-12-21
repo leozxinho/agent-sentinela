@@ -33,10 +33,11 @@ import re
 import sys
 import time
 import unicodedata
-from datetime import datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # importa papeis.py sem deixar __pycache__ na pasta do plugin
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _comum as comum  # noqa: E402
 AQUI = Path(__file__).resolve().parent
 SKILLS_DIR = AQUI.parent.parent
 # Sempre permitidas durante a auditoria: o próprio sentinela, a contextualização, a revisão das propostas,
@@ -106,12 +107,7 @@ def em_dev(raiz):
 
 
 def registrar(raiz, evento, detalhe):
-    try:
-        with open(os.path.join(raiz, ".sentinela", "audit.jsonl"), "a", encoding="utf-8") as f:
-            f.write(json.dumps({"ts": datetime.now().astimezone().isoformat(timespec="seconds"),
-                                "evento": evento, "detalhe": detalhe}, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    comum.registrar(os.path.join(raiz, ".sentinela"), evento, detalhe=detalhe)
 
 
 def contexto_hook():

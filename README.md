@@ -121,6 +121,7 @@ O plugin também traz o **guardião** (`guardiao.py`), um cão de guarda que rod
 
 No `--dev`, o plugin também traz:
 - **Bloqueio de escrita** (`guard-escrita.py`, PreToolUse em Write/Edit/Bash): nas etapas 1 a 3 só se escreve em `.sentinela/`. No Bash, detecta `>`, `>>`, `tee`, `touch`, `cp`/`mv` (destino), `sed -i`, `perl -i`, `dd of=`, `patch` e `git apply/checkout/restore/stash`. Escrita por código inline (`python -c`) não é detectada.
+- **Arquivos de controle protegidos**: `estado.json`, `atual`, `turno-usuario`, `ativo` e `audit.jsonl` não aceitam escrita, remoção nem movimentação pelo agente (Write/Edit/Bash); só os scripts mexem neles. `estado.json` e `turno-usuario` levam HMAC com chave fora do projeto (`~/.sentinela/chave`, criada no primeiro uso, 0600): alteração por fora é recusada e registrada como `estado_adulterado`. Limite: quem tem acesso ao seu usuário no sistema lê a chave; a proteção é contra o agente, não contra você.
 - **Aprovação verificada** (`estado.py hook-turno`, em UserPromptSubmit e após AskUserQuestion): `estado.py aprovar` só aceita se o usuário respondeu depois do pedido. Sem os hooks (instalação manual, atalho do Kiro), a aprovação fica marcada como não verificada na trilha.
 
 Em toda sessão, o hook `SessionStart` carrega o **steering do sentinela** (persona de mentor + verificação de impacto; ver seção Steering). Desligar: `SENTINELA_STEERING=0`.
@@ -197,9 +198,9 @@ Mentorias sob demanda, roteadas pelo steering:
 
 | Caminho | Para quê | Versionar? |
 |---|---|---|
-| `ativo` | Liga o bloqueio de banco durante a execução | não (`.gitignore`) |
+| `ativo` | Liga o bloqueio de banco durante a execução (`estado.py ativar` / `encerrar`) | não (`.gitignore`) |
 | `atual`, `turno-usuario` | Feature do `--dev` em andamento e hora da última resposta do usuário | não (`.gitignore`) |
-| `audit.jsonl` | Trilha só de acréscimo: gates, aprovações, avanços, bloqueios de banco e de escrita, auditorias | opcional |
+| `audit.jsonl` | Trilha só de acréscimo, em cadeia de hashes (cada linha guarda o sha256 da anterior; `estado.py verificar-trilha` aponta a primeira linha alterada): gates, aprovações, avanços, bloqueios de banco e de escrita, auditorias | opcional |
 | `papeis.json` | Última seleção de áreas do `/sentinela` (usada em CI e subagente) | sim, se o time usa as mesmas áreas |
 | `verificacoes/` | Catálogo e padrões próprios do projeto, somados aos do sentinela | sim |
 | `aprendizados.md` | Memória do projeto: regras aprendidas com correções do usuário, lidas no início de cada execução | sim |
@@ -219,7 +220,8 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 |---|---|
 | `check-imports.sh [dir...]` | Gate da regra de dependência (Python, TS/JS, Go, Java/Kotlin). 0 aprovado, 1 reprovado, 3 sem camadas |
 | `check-openapi.py <arquivo>` | Gate do contrato: segurança, `problem+json`, paginação, 2xx. 0 aprovado, 1 reprovado, 2 inválido |
-| `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, revisar, descongelar, pedir-aprovacao, aprovar, pular, voltar, avancar, status), `relatorio` (resumo da trilha) e `statusline`. 0 ok, 1 recusado, 2 uso inválido |
+| `estado.py <comando> <slug>` | Máquina de estados do `--dev` (init, gate, revisar, descongelar, pedir-aprovacao, aprovar, pular, voltar, avancar, status), `relatorio` (resumo da trilha), `verificar-trilha` (cadeia de hashes do `audit.jsonl`), `ativar`/`encerrar` e `statusline`. 0 ok, 1 recusado, 2 uso inválido |
+| `_comum.py` | Módulo comum dos scripts: chave do HMAC (`~/.sentinela/chave`, 0600), assinatura de `estado.json` e `turno-usuario`, trilha em cadeia de hashes e lista dos arquivos de controle |
 | `memoria.py ler\|adicionar\|onde` | Memória em três níveis: organização (`~/.sentinela/org.md`), time (`.sentinela/time.md`) e projeto (`.sentinela/aprendizados.md`) |
 | `codekb.py gerar\|status\|grafo\|regras\|metricas\|propor-regras` | Base de conhecimento do repositório e **deriva arquitetural**: dependências novas entre módulos desde a última base. `status`: 0 atual, 1 desatualizada, 2 ausente. `regras`: reprova ciclo entre módulos (sempre) e dependência proibida em `.sentinela/arquitetura.yml` (gate de CI e pre-commit). `metricas`: acoplamento por módulo (quem depende dele, de quem ele depende, instabilidade), órfãos e módulos sem teste, comparados com a base anterior. `propor-regras [--gravar]`: rascunho do `arquitetura.yml` a partir do código atual, com as dependências suspeitas comentadas |
 | `relatorio.py montar <auditoria.json>` | Gera o relatório da auditoria a partir de dados: o agente grava um JSON (`relatorio.py schema` dá o exemplo) e o script valida, calcula nota geral, contagens, "fora das áreas", evolução e o `.achados.json` (SARIF), e registra na trilha. JSON inválido não grava nada |

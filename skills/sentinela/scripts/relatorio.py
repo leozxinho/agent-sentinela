@@ -23,6 +23,8 @@ from datetime import datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # importa papeis.py sem deixar __pycache__ na pasta do plugin
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _comum as comum  # noqa: E402
 AQUI = Path(__file__).resolve().parent
 SEVS = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 NIVEIS = ["arquitetura", "engenharia", "codigo"]
@@ -485,15 +487,8 @@ def cmd_montar(args, so_validar=False):
                                                 encoding="utf-8")
     (pasta / f"{nome}.md").write_text(md, encoding="utf-8")
     caminho = pasta / f"{nome}.md"
-    trilha = Path(".sentinela") / "audit.jsonl"
-    try:
-        trilha.parent.mkdir(exist_ok=True)
-        with open(trilha, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "evento": "auditoria",
-                                "detalhe": f"{dados['modo']} nota={'null' if nota is None else f'{nota:g}'} "
-                                           f"arquivo={caminho}", "commit": commit()}, ensure_ascii=False) + "\n")
-    except OSError:
-        pass
+    comum.registrar(".sentinela", "auditoria", commit=commit(),
+                    detalhe=f"{dados['modo']} nota={'null' if nota is None else f'{nota:g}'} arquivo={caminho}")
     print(f"Relatório: {caminho}")
     print(f"Achados (SARIF: sarif.py): {pasta / f'{nome}.achados.json'}")
     print("APROVADO")
