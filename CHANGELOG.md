@@ -1,5 +1,9 @@
 # Changelog
 
+## Não lançado
+
+- **Bloqueio de banco em código de várias linhas (`block-db.sh`)**: passavam pelo hook o driver seguido da aspa que fecha o código (`python3 -c 'import psycopg2'`), o driver no meio da lista (`import os, redis`), o `-c`/`-e` com o código em várias linhas, o heredoc (`python3 - <<'EOF'`, `cat <<EOF | python3`) e a here-string. Só conta o corpo que o interpretador executa: escrever um arquivo que usa o driver (`cat > repo.py <<EOF`) continua liberado. Os contornos e os vizinhos legítimos viraram casos em `tests/test_block_db.py`.
+
 ## 2.13.0
 
 - **Arquivos de controle protegidos (P0.1)**: `guard-escrita.py` bloqueia escrever, apagar ou mover `estado.json`, `atual`, `turno-usuario`, `ativo` e `audit.jsonl` (Write/Edit/MultiEdit/NotebookEdit e Bash: `>`, `rm`, `unlink`, `mv`, `cp`, `sed -i`, `touch`, `truncate`), e comando que recebe a chave (`~/.sentinela/chave`) como argumento. `estado.json` e `turno-usuario` passam a ter HMAC (chave em `~/.sentinela/chave`, 0600, criada no primeiro uso; `estado.json` antigo sem assinatura é aceito e assinado na próxima gravação); assinatura que não confere: recusa e evento `estado_adulterado`. `audit.jsonl` vira cadeia de hashes (campo `ant`) gravada com trava de arquivo por todos os scripts, inclusive `block-db.sh`; `estado.py verificar-trilha` aponta a primeira linha alterada. Novos `estado.py ativar` e `encerrar` substituem `date +%s > .sentinela/ativo` e `rm -f .sentinela/ativo` nas instruções do agente e do pipeline. Novo módulo `scripts/_comum.py`.

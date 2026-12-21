@@ -101,6 +101,10 @@ F="([[:space:];&|)}'\"]|$)"
 CLIENTES='(psql|pg_dump|pg_dumpall|pg_restore|pg_ctl|pg_isready|createdb|dropdb|mysql|mysqldump|mysqladmin|mariadb|mongosh|mongo|mongodump|mongorestore|mongoimport|redis-cli|sqlite3|sqlcmd|cqlsh|clickhouse-client|influx|cockroach)'
 DRIVERS_JS='(pg|postgres|mysql2?|mariadb|mongodb|mongoose|redis|ioredis|sqlite3|better-sqlite3|@prisma/client|knex|sequelize|typeorm|mssql|tedious|cassandra-driver|oracledb)'
 DRIVERS_PY='(psycopg2?|asyncpg|pymysql|MySQLdb|mysql\.connector|pymongo|motor|redis|sqlalchemy|sqlite3|aiosqlite|cx_Oracle|oracledb|pyodbc|duckdb)'
+# import do driver em Python, também no meio da lista (import os, redis); a aspa pode fechar o código do -c
+IMPORT_PY="(from[[:space:]]+|import[[:space:]]+([A-Za-z0-9_.]+([[:space:]]+as[[:space:]]+[A-Za-z0-9_]+)?[[:space:]]*,[[:space:]]*)*)${DRIVERS_PY}([[:space:];,.'\"\\]|$)"
+CARREGA_JS="((require|import)[[:space:]]*\([[:space:]]*${QE}${DRIVERS_JS}${QE}|(from|import)[[:space:]]+${QE}${DRIVERS_JS}${QE})"
+CONECTA='(sqlite3\.connect|psycopg2?\.connect|asyncpg\.connect|create_engine|create_async_engine|MongoClient|redis\.Redis|StrictRedis|mysql\.connector|pymysql\.connect|PrismaClient|new[[:space:]]+(Pool|Client)\()'
 padroes=(
   # clientes de banco (inclui sudo/su com opções, ex.: sudo -u postgres psql)
   "${C}${CLIENTES}${F}"
@@ -126,30 +130,83 @@ padroes=(
   # clientes de rede apontando para URL de banco
   "${C}(curl|wget|nc|telnet|http)[^;&|]*(postgres(ql)?|mysql|mariadb|mongodb(\+srv)?|rediss?|mssql|sqlserver|clickhouse)://"
   # conexão aberta por código inline (python -c, node -e, ruby -e...)
-  "${C}(python[0-9.]*|node|ruby|php|bun|deno)[[:space:]][^;&|]*-[ce][[:space:]].*(sqlite3\.connect|psycopg2?\.connect|asyncpg\.connect|create_engine|create_async_engine|MongoClient|redis\.Redis|StrictRedis|mysql\.connector|pymysql\.connect|PrismaClient|new[[:space:]]+(Pool|Client)\()"
+  "${C}(python[0-9.]*|node|ruby|php|bun|deno)[[:space:]][^;&|]*-[ce][[:space:]].*${CONECTA}"
   # código inline que só carrega o driver (a conexão pode vir de variável de ambiente ou do default)
-  "${C}(node|bun|deno)[[:space:]][^;&|]*-[ep][[:space:]].*((require|import)[[:space:]]*\([[:space:]]*${QE}${DRIVERS_JS}${QE}|from[[:space:]]+${QE}${DRIVERS_JS}${QE})"
-  "${C}python[0-9.]*[[:space:]][^;&|]*-c[[:space:]].*(import|from)[[:space:]]+${DRIVERS_PY}([[:space:];,.]|$)"
+  "${C}(node|bun|deno)[[:space:]][^;&|]*-[ep][[:space:]].*${CARREGA_JS}"
+  "${C}python[0-9.]*[[:space:]][^;&|]*-c[[:space:]].*${IMPORT_PY}"
+  # here-string para o interpretador (python3 <<< 'import ...')
+  "${C}python[0-9.]*[[:space:]][^;&|]*<<<.*(${IMPORT_PY}|${CONECTA})"
+  "${C}(node|bun|deno)[[:space:]][^;&|]*<<<.*(${CARREGA_JS}|${CONECTA})"
 )
 
+# Código em várias linhas entregue ao interpretador: heredoc (python3 - <<EOF, cat <<EOF | python3) e -c/-e com
+# a aspa aberta. O grep dos padrões acima é por linha e não liga o corpo ao interpretador. Só o corpo que o
+# interpretador executa conta: "cat > repo.py <<EOF" e "python3 gerar.py <<EOF" escrevem ou passam dados.
+INTERP='(python[0-9.]*|node|ruby|php|bun|deno)'
+STDIN='([[:space:]]+-[^[:space:]<|;&]+)*([[:space:]]+-([[:space:]]+[^[:space:]<>|;&]+)*)?' # opções e "-", sem arquivo de script
+REDIR='([[:space:]]*[0-9]*>>?(&[0-9]|[[:space:]]*[^[:space:]<>|;&]+))*[[:space:]]*'
+RE_DOC="<<-?[[:space:]]*['\"]?([A-Za-z_][A-Za-z0-9_]*)"
+RE_DOC_DIRETO="${C}${INTERP}${STDIN}${REDIR}<<-?[[:space:]]*['\"A-Za-z_]"
+RE_DOC_PIPE="<<.*[|][[:space:]]*(([A-Za-z_]+[[:space:]]+)?run[[:space:]]+)?${CAMINHO}${INTERP}${STDIN}${REDIR}([|;&)]|$)"
+RE_ASPA="${C}${INTERP}[[:space:]]([^;&|]*[[:space:]])?-[A-Za-z]*[cep][[:space:]]+['\"]"
+codigo_em_linhas() { # imprime as linhas de $1 que um interpretador executa
+  local linha fim="" emite=0 q="" resto t=$'\t'
+  while IFS= read -r linha || [ -n "$linha" ]; do
+    if [ -n "$fim" ]; then # dentro de um heredoc
+      resto="$linha"
+      while [ "${resto#"$t"}" != "$resto" ]; do resto="${resto#"$t"}"; done
+      if [ "$resto" = "$fim" ]; then fim=""; elif [ "$emite" = 1 ]; then printf '%s\n' "$linha"; fi
+      continue
+    fi
+    if [ -n "$q" ]; then # dentro da aspa do -c/-e
+      printf '%s\n' "$linha"
+      resto="${linha//\\$q/}"
+      case "$resto" in *"$q"*) q="" ;; esac
+      continue
+    fi
+    case "$linha" in
+      *'<<'*)
+        if [[ ${linha//<<</} =~ $RE_DOC ]]; then
+          fim="${BASH_REMATCH[1]}"
+          emite=0
+          if [[ $linha =~ $RE_DOC_DIRETO ]] || [[ $linha =~ $RE_DOC_PIPE ]]; then emite=1; fi
+          continue
+        fi ;;
+    esac
+    if [[ $linha =~ $RE_ASPA ]]; then
+      resto="${linha#*"${BASH_REMATCH[0]}"}"
+      q="${BASH_REMATCH[0]}"; q="${q:$((${#q} - 1))}"
+      printf '%s\n' "$resto"
+      resto="${resto//\\$q/}"
+      case "$resto" in *"$q"*) q="" ;; esac
+    fi
+  done <<<"$1"
+}
+codigo=""
+case "$cmd" in *$'\n'*) codigo="$(codigo_em_linhas "$cmd")" ;; esac
+CORPO="(^|[;:])[[:space:]]*${IMPORT_PY}|${CARREGA_JS}|${CONECTA}"
+
+bloquear() { # $1 = padrão que casou
+  # trilha de auditoria: .sentinela/audit.jsonl mais próximo do cwd (se existir)
+  local dir="${cwd:-$PWD}"
+  while [ -n "$dir" ] && [ "$dir" != "/" ]; do
+    if [ -d "$dir/.sentinela" ]; then
+      python3 "$(dirname "$0")/_comum.py" registrar "$dir/.sentinela" banco_bloqueado "$cmd" 2>/dev/null
+      break
+    fi
+    dir="$(dirname "$dir")"
+  done
+  {
+    echo "BLOQUEADO pelo sentinela: o comando acessa ou prepara acesso a banco de dados."
+    echo "Regra: nunca acessar banco (nem de teste). Teste persistência com mocks/fakes do repositório ou da sessão/driver."
+    echo "Se o resultado depende de banco real, registre como \"não validado (exige banco)\" e siga."
+    echo "Padrão que casou: $1"
+  } >&2
+  exit 2
+}
+
 for p in "${padroes[@]}"; do
-  if grep -qiE -- "$p" <<<"$cmd"; then
-    # trilha de auditoria: .sentinela/audit.jsonl mais próximo do cwd (se existir)
-    dir="${cwd:-$PWD}"
-    while [ -n "$dir" ] && [ "$dir" != "/" ]; do
-      if [ -d "$dir/.sentinela" ]; then
-        python3 "$(dirname "$0")/_comum.py" registrar "$dir/.sentinela" banco_bloqueado "$cmd" 2>/dev/null
-        break
-      fi
-      dir="$(dirname "$dir")"
-    done
-    {
-      echo "BLOQUEADO pelo sentinela: o comando acessa ou prepara acesso a banco de dados."
-      echo "Regra: nunca acessar banco (nem de teste). Teste persistência com mocks/fakes do repositório ou da sessão/driver."
-      echo "Se o resultado depende de banco real, registre como \"não validado (exige banco)\" e siga."
-      echo "Padrão que casou: $p"
-    } >&2
-    exit 2
-  fi
+  if grep -qiE -- "$p" <<<"$cmd"; then bloquear "$p"; fi
 done
+if [ -n "$codigo" ] && grep -qiE -- "$CORPO" <<<"$codigo"; then bloquear "$CORPO"; fi
 exit 0

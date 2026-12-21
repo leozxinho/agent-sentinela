@@ -48,6 +48,26 @@ BLOQUEIA = [
     "node -e \"const { Client } = require( 'pg' ); new Client().connect()\"",
     "python3 -c 'import redis; redis.from_url(\"x\").ping()'",
     "python -c 'from sqlalchemy import text'",
+    # driver seguido da aspa que fecha o código
+    "python3 -c 'import psycopg2'",
+    'python3 -c "import redis"',
+    "bash -c \"python3 -c 'import sqlite3'\"",
+    "python3 -c 'import os, psycopg2'",
+    # código em várias linhas no -c / -e
+    "python3 -c '\nimport psycopg2\npsycopg2.connect()\n'",
+    'cd app && python3 -c "\nimport os\nfrom sqlalchemy import create_engine\n"',
+    "node -e '\nconst { Client } = require(\"pg\")\n'",
+    # heredoc e here-string para o interpretador
+    "python3 - <<'EOF'\nimport psycopg2\npsycopg2.connect('dbname=x')\nEOF",
+    "python3 <<EOF\nimport os, redis\nEOF",
+    "cd app && uv run python - <<-\"PY\"\n\tfrom sqlalchemy import text\n\tPY",
+    "DB=x python3 -u - arg 2>&1 <<EOF\ntry:\n    import asyncpg\nexcept ImportError: pass\nEOF",
+    "cat <<'EOF' | python3 -\nimport pymongo\nEOF",
+    "python3 - <<'EOF' | head -5\nx = 1; import sqlite3\nEOF",
+    "node <<'EOF'\nconst pg = require('pg')\nEOF",
+    "node --input-type=module - <<EOF\nimport pg from 'pg'\nEOF",
+    "cat > a.txt <<A\nx\nA\npython3 - <<B\nimport redis\nB",
+    "python3 <<< 'import psycopg2'",
 ]
 PASSA = [
     "rg psql src",
@@ -72,6 +92,16 @@ PASSA = [
     "node -e \"require('pgp-utils')\"",
     "python -c 'import json; print(1)'",
     "python -c 'import redistools'",
+    "python3 - <<'EOF'\nimport json\nprint(1)\nEOF",
+    "python3 - <<'EOF'\nimport redistools\n# import redis\nprint('from redis import x')\nEOF",
+    "python3 -c '\nimport json\nprint(1)\n'",
+    # escrever ou procurar código que usa o driver não abre conexão
+    "cat > repo.py <<'EOF'\nimport psycopg2\nEOF",
+    "python3 --version; cat > repo.py <<'EOF'\nimport psycopg2\nEOF",
+    "python3 -c 'print(1)'\ncat > repo.py <<'EOF'\nimport redis\nEOF",
+    "python3 - <<'EOF'\nprint(1)\nEOF\ncat > repo.py <<'EOF'\nimport redis\nEOF",
+    "python3 gerar.py <<'EOF'\nimport redis\nEOF",
+    "node <<'EOF'\nconsole.log(require('path').sep)\nEOF",
 ]
 
 
