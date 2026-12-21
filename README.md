@@ -9,14 +9,14 @@ Assistentes de código com IA escrevem rápido, mas sozinhos tendem a pular etap
 Ele faz três coisas:
 
 1. **Audita o projeto** (`/sentinela`, `/sentinela --diff`). Revisa o código como uma equipe sênior: regressões, bugs, segurança, API e contrato, testes, performance, observabilidade, simplicidade, arquitetura, frontend, SEO, UX e infraestrutura. Você escolhe as áreas que importam (Engenheiro, Arquiteto, Backend, Frontend, UI/UX, QA, DevOps) e recebe um relatório com nota de 0 a 10 por área, achados com `arquivo:linha` e criticidade, vitórias rápidas, evolução em relação à auditoria anterior e até duas propostas de arquitetura para você decidir. Com `--fix`, corrige os achados graves, sempre com um teste antes.
-2. **Desenvolve features com segurança** (`/sentinela --dev`). Conduz a feature por um pipeline com gates: diagnóstico, desafio da ideia, contrato de API, modelagem com testes que falham primeiro, implementação e validação final. Quem decide se pode avançar é um script (`estado.py`), não o modelo: o gate roda as verificações da etapa (contrato, modelo de ameaças, testes vermelhos e depois verdes, rastreabilidade, quebra de contrato) e só passa com elas aprovadas; gate sem verificação automática só com motivo, registrado em destaque. Sem gate aprovado e sem a sua aprovação, a etapa não muda, e o código do projeto não pode ser escrito antes da hora.
+2. **Desenvolve features com segurança** (`/sentinela --dev`). Conduz a feature por um pipeline com gates: diagnóstico, desafio da ideia, contrato de API, modelagem com testes que falham primeiro, implementação e validação final. Quem decide se pode avançar é um script (`estado.py`), não o modelo: o gate roda as verificações da etapa (contrato, modelo de ameaças, testes vermelhos e depois verdes, rastreabilidade, quebra de contrato) e só passa com elas aprovadas; gate sem verificação automática só com motivo, registrado em destaque. Sem gate aprovado e sem a sua aprovação, a etapa não muda, e um hook bloqueia escrever código do projeto antes da hora pelas ferramentas de edição e pelos comandos de shell que ele reconhece (veja [Limites das travas](#limites-das-travas)).
 3. **Trabalha em dupla com você** (steering e mentorias). Em toda sessão, assume a persona de um engenheiro sênior que trata você pelo nome. Ajuda a depurar sem entregar a resposta pronta (`debug-socratico`), revisa o diff antes do PR (`pr-review`), verifica o impacto de mudanças em funções, rotas e contratos (`verificar-impacto`) e registra o que você aprendeu (`caderno-evolucao`).
 
 **Arquitetura e engenharia antes de código.** A auditoria começa pela estrutura (camadas, fronteiras, contratos, dados, escala), passa pela engenharia (testes, entrega, operação) e só depois desce ao código. Problemas repetidos viram um achado na causa (ex.: "falta autorização central") e não dez achados de linha; o relatório separa "Arquitetura e engenharia" de "Código", e a nota geral dá peso dobrado a arquitetura, simplicidade, testes e observabilidade. A exceção é falha explorável no código (SQL injection, segredo exposto), que vai direto para o topo.
 
 **O que o diferencia de pedir "revise meu código" ao assistente:**
 - **Evidência, não opinião:** todo achado aponta arquivo, linha e o caminho até a falha; o que não pôde ser verificado aparece como "não validado".
-- **Travas que o modelo não consegue ignorar:** hooks bloqueiam acesso a banco, escrita de código fora da etapa e aprovações sem resposta sua.
+- **Travas fora do modelo, com limites declarados:** hooks bloqueiam acesso a banco, escrita de código fora da etapa e aprovações sem resposta sua; a trilha em cadeia de hashes e o HMAC do estado mostram adulteração. Os hooks dificultam o contorno e registram a tentativa, mas não impedem evasão deliberada (veja [Limites das travas](#limites-das-travas)).
 - **Ferramentas determinísticas:** scripts para arquivos alterados, regra de camadas, contrato OpenAPI, quebra de contrato contra a branch base, rastreabilidade requisito → teste e trilha de auditoria.
 - **Você no controle:** a arquitetura nunca muda sem a sua decisão, quebra de contrato exige o seu aceite registrado e nada é commitado pelo sentinela.
 
@@ -125,6 +125,16 @@ No `--dev`, o plugin também traz:
 - **Aprovação verificada** (`estado.py hook-turno`, em UserPromptSubmit e após AskUserQuestion): `estado.py aprovar` só aceita se o usuário respondeu depois do pedido. Sem os hooks (instalação manual, atalho do Kiro), `aprovar --nao-verificada` registra a aprovação como não verificada; o script só aceita essa opção quando `install.sh` ou `install-kiro.sh` gravou o marcador `~/.sentinela/sem-hooks` e o projeto não tem `.sentinela/turno-usuario` (sinal de que o hook funciona). Aprovação não verificada aparece em destaque na linha de status e no `estado.py relatorio`.
 
 Em toda sessão, o hook `SessionStart` carrega o **steering do sentinela** (persona de mentor + verificação de impacto; ver seção Steering). Desligar: `SENTINELA_STEERING=0`.
+
+## Limites das travas
+
+As travas rodam fora do modelo, mas não são uma sandbox. O que elas **não** garantem:
+
+- **Os hooks leem o texto do comando.** `block-db.sh` e `guard-escrita.py` reconhecem os programas, opções e formas de aninhamento listados acima (`bash -c`, `eval`, `xargs`, `find -exec`, heredoc...). Um script em arquivo (`python3 gera.py`), código montado em tempo de execução ou um programa que eles não conhecem passa. Código inline (`python3 -c`, `node -e`) é lido por heurística.
+- **A chave do HMAC fica no seu usuário** (`~/.sentinela/chave`). O hook bloqueia comandos que a recebem como argumento, mas quem roda como você consegue lê-la por outros caminhos e assinar um estado falso. A cadeia de hashes do `audit.jsonl` mostra linha alterada ou removida, não um arquivo inteiro reescrito com a chave.
+- **Saídas declaradas existem e ficam registradas:** `gate ok --manual "<motivo>"`, `aprovar --nao-verificada` (só em instalação sem hooks) e `encerrar --sem-relatorio "<motivo>"` aparecem em destaque na trilha, na linha de status e no relatório final. Confira-os.
+- **Sem os hooks** (instalação manual, atalho do Kiro), valem só os scripts e as instruções: o bloqueio de escrita e de banco não roda.
+- **Os gates provam o que medem:** testes vermelhos e depois verdes, contrato válido, rastreabilidade e quebra de contrato. Teste fraco que passa continua passando; a revisão independente e você são a outra metade.
 
 ## Perfis do `--dev`
 

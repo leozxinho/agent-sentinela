@@ -67,3 +67,14 @@ def test_pytest_na_raiz_so_coleta_tests():
     assert ini.read(REPO / "pytest.ini"), "falta pytest.ini na raiz"
     assert ini.get("pytest", "testpaths", fallback="").split() == ["tests"]
     assert list((REPO / "evals").rglob("test_*.py")), "o caso que motivou a regra sumiu: revise este teste"
+
+
+def test_readme_nao_promete_trava_absoluta():
+    """P1.6: os hooks leem o texto do comando; o README não pode prometer o que eles não garantem."""
+    readme = (REPO / "README.md").read_text()
+    for exagero in ("não consegue ignorar", "não pode ser escrito antes da hora"):
+        assert exagero not in readme, exagero
+    assert "## Limites das travas" in readme
+    limites = readme.split("## Limites das travas", 1)[1].split("\n## ", 1)[0]
+    for termo in ("texto do comando", "python3", "chave", "--manual", "--nao-verificada"):
+        assert termo in limites, termo
