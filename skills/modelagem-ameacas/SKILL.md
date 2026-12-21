@@ -1,7 +1,7 @@
 ---
 name: modelagem-ameacas
 user-invocable: false
-description: Modelagem de ameaças STRIDE no desenho, antes do código - diagrama de fluxo de dados com fronteiras de confiança, ameaças por elemento (falsificação de identidade, adulteração, repúdio, vazamento de informação, negação de serviço, elevação de privilégio), risco, mitigações que viram requisitos e critérios de aceite, e risco residual. Use na etapa de contrato do --dev, em features com autenticação, dados sensíveis, pagamentos, uploads, integrações externas ou multi-tenant, e na auditoria da área Arquiteto quando não há modelo de ameaças.
+description: Modelagem de ameaças STRIDE no desenho - fluxo de dados, fronteiras de confiança, ameaças, mitigações que viram requisitos e risco residual. Use com auth, dados sensíveis, uploads, pagamentos ou multi-tenant.
 argument-hint: "[feature, serviço ou fluxo]"
 ---
 

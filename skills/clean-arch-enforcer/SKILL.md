@@ -1,7 +1,7 @@
 ---
 name: clean-arch-enforcer
 user-invocable: false
-description: Garante, durante a criação de features, que regras de negócio não se misturem com infraestrutura - regra de dependência (domain/application sem framework, ORM, HTTP ou IA), inversão de dependência por portas (interfaces/Protocols) implementadas em adapters, e DTOs nas fronteiras dos casos de uso. Inclui trava de validação de imports. Para diagnóstico/diagramas do projeto inteiro use clean-arch.
+description: Durante a criação de features, mantém regra de negócio longe da infraestrutura - domínio sem framework, ORM ou HTTP, portas implementadas em adapters, DTOs nas fronteiras, trava de imports.
 argument-hint: "[feature ou caminho] [--gate]"
 ---
 

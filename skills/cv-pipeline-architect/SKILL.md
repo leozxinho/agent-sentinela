@@ -1,7 +1,7 @@
 ---
 name: cv-pipeline-architect
 user-invocable: false
-description: Projeta e implementa pipelines de visão computacional e inferência no backend (OpenCV, YOLO/Ultralytics, PyTorch, ONNX Runtime) com foco em desacoplamento, performance, memória e processamento assíncrono - modelo isolado em adaptador, pré-processamento eficiente, liberação de buffers, inferência fora da thread HTTP (filas/workers) e saída normalizada em entidades de domínio. Use ao criar ou revisar código de detecção, segmentação, classificação, OCR ou processamento de vídeo/câmeras.
+description: Projeta e implementa pipelines de visão computacional e inferência (OpenCV, YOLO, PyTorch, ONNX) - modelo em adaptador, memória, inferência fora da thread HTTP. Use em código de detecção, OCR ou vídeo.
 argument-hint: "[feature ou caminho] [--review]"
 ---
 

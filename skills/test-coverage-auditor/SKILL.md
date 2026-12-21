@@ -1,7 +1,7 @@
 ---
 name: test-coverage-auditor
 user-invocable: false
-description: Avalia a qualidade real da suíte de testes - código crítico sem testes, testes superficiais, assertions fracas, casos de borda ausentes, testes redundantes e se os testes detectariam uma regressão. Cobertura percentual não é o único indicador.
+description: Avalia a qualidade real da suíte de testes - código crítico sem teste, testes superficiais, assertions fracas, bordas ausentes e se os testes pegariam uma regressão. Cobertura não é o único indicador.
 argument-hint: "[caminho ou módulo opcional]"
 ---
 

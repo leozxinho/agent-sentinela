@@ -89,3 +89,15 @@ def test_licenca_apache_e_metadados_do_plugin():
     assert plugin["license"] == "Apache-2.0"
     assert plugin["homepage"] == plugin["repository"] == "https://github.com/leozxinho/agent-sentinela"
     assert "Apache-2.0" in (REPO / "README.md").read_text()
+
+
+def test_descricoes_das_skills_curtas():
+    """P2.3: a descrição de toda skill entra no contexto de toda sessão; até ~200 caracteres cada."""
+    total = 0
+    for pasta in (REPO / "skills").iterdir():
+        cab = (pasta / "SKILL.md").read_text().split("---", 2)[1]
+        desc = re.search(r"^description: (.*)$", cab, re.M).group(1)
+        assert len(desc) <= 220, f"{pasta.name}: {len(desc)} caracteres"
+        assert ": " not in desc, f"{pasta.name}: ': ' quebra o YAML"
+        total += len(desc)
+    assert total <= 6800, total

@@ -1,7 +1,7 @@
 ---
 name: devops-auditor
 user-invocable: false
-description: Audita entrega e infraestrutura pelo código - Dockerfile e imagens, compose, pipelines de CI/CD (permissões, segredos, actions fixadas, pull_request_target), IaC (Terraform, Kubernetes, Helm), configuração por ambiente, deploy e rollback - usando hadolint, actionlint, trivy, checkov, tflint ou kube-linter só se já instalados, sem subir nada nem tocar em nuvem ou cluster. Use antes de produção, ao mexer em pipeline ou infraestrutura, ou após incidente de deploy.
+description: Audita entrega e infraestrutura pelo código - Dockerfile, compose, CI/CD (permissões, segredos, actions fixadas), Terraform, Kubernetes, Helm, deploy e rollback - sem subir nada nem tocar em nuvem.
 argument-hint: "[caminho opcional, ex.: .github/workflows, infra/]"
 ---
 

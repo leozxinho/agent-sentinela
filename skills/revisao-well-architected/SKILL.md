@@ -1,7 +1,7 @@
 ---
 name: revisao-well-architected
 user-invocable: false
-description: Revisão de arquitetura pelos 6 pilares do AWS Well-Architected (excelência operacional, segurança, confiabilidade, eficiência de performance, otimização de custos e sustentabilidade), aplicada a qualquer nuvem ou on-premises a partir do código, IaC, pipelines e documentação - riscos altos e médios por pilar, com evidência e melhoria priorizada. Use na auditoria da área Arquiteto ou DevOps, antes de ir para produção, ou ao desenhar infraestrutura no perfil infra do --dev.
+description: Revisão de arquitetura pelos 6 pilares do Well-Architected a partir do código, IaC e pipelines (qualquer nuvem ou on-premises), com riscos por pilar e evidência. Use antes de produção ou no perfil infra.
 argument-hint: "[serviço, pasta de infra ou escopo]"
 ---
 

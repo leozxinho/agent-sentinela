@@ -1,7 +1,7 @@
 ---
 name: pr-review
 user-invocable: false
-description: Revisa as alterações do Git com critério de engenharia sênior antes de abrir PR ou dar merge, separando bloqueantes, riscos em produção e sugestões opcionais, sempre com arquivo e linha reais - regra de negócio e bordas, erros e timeouts, concorrência, segurança, quebra de contrato de API (check-openapi-diff) e de camadas (check-imports). Use quando a pessoa pedir revisão das mudanças atuais, do diff ou pré-PR. Para auditoria completa com nota, use o sentinela --diff.
+description: Revisa o diff com critério sênior antes do PR ou merge - bloqueantes, riscos e sugestões com arquivo e linha, incluindo quebra de contrato e de camadas. Use para revisar mudanças; auditoria com nota é o --diff.
 argument-hint: "[base opcional, ex.: main] [--curto]"
 ---
 

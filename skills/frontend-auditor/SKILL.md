@@ -1,7 +1,7 @@
 ---
 name: frontend-auditor
 user-invocable: false
-description: Audita o frontend (React, Next.js, Vue, Svelte, Angular ou HTML/JS) - acessibilidade WCAG 2.2, segurança no cliente (XSS, segredos no bundle, tokens em localStorage, CSP), gerenciamento de estado e efeitos, tamanho do bundle e carregamento, formulários e tratamento de erros de rede. Use antes de releases de interface ou quando houver reclamação de lentidão, bug visual ou acessibilidade.
+description: Audita o frontend (React, Next.js, Vue, Svelte, Angular, HTML/JS) - acessibilidade WCAG 2.2, segurança no cliente, estado e efeitos, bundle, formulários e erros de rede. Use antes de releases de interface.
 argument-hint: "[caminho ou módulo opcional]"
 ---
 

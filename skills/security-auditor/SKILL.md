@@ -1,7 +1,7 @@
 ---
 name: security-auditor
 user-invocable: false
-description: Auditoria de segurança do projeto inteiro - autenticação, autorização, IDOR, SQL/command injection, exposição de dados sensíveis, credenciais no código, JWT, validação de entrada, permissões de arquivos, configuração e dependências vulneráveis. Complementa o /security-review (que foca nas mudanças pendentes).
+description: Auditoria de segurança do projeto inteiro - autenticação, autorização, IDOR, injeção, dados sensíveis, credenciais no código, JWT, validação de entrada, configuração e dependências vulneráveis.
 argument-hint: "[caminho, módulo ou lista de arquivos opcional]"
 ---
 

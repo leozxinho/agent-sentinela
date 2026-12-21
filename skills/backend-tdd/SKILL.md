@@ -1,7 +1,7 @@
 ---
 name: backend-tdd
 user-invocable: false
-description: Escreve testes unitários e de integração alinhados à arquitetura do projeto (Clean/Hexagonal ou camadas simples) a partir do spec e do contrato - casos de borda mapeados, dependências externas isoladas só com fakes de portas e mocks padronizados (nunca banco real ou de teste), e cobertura mínima nos caminhos críticos. Use para TDD de features novas ou para cobrir código crítico sem testes.
+description: Escreve testes unitários e de integração a partir do spec e do contrato - casos de borda, fakes de portas e mocks (nunca banco), caminhos críticos cobertos. Use em TDD de feature nova ou código sem testes.
 argument-hint: "[spec, módulo ou caminho] [--red | --green]"
 ---
 

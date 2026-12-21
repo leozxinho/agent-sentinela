@@ -1,7 +1,7 @@
 ---
 name: regression-tester
 user-invocable: false
-description: Analisa alterações recentes (diff, commits, branch ou PR), identifica funcionalidades potencialmente afetadas, compara comportamento anterior e atual, executa testes de regressão e aponta efeitos colaterais e incompatibilidades entre módulos. Use antes de merge/release e após correções.
+description: Analisa mudanças recentes (diff, commits, branch, PR), acha o que pode ter sido afetado, roda testes de regressão e aponta efeitos colaterais entre módulos. Use antes de merge ou release e após correções.
 argument-hint: "[faixa git opcional, ex.: main...HEAD, HEAD~5..HEAD, abc1234]"
 ---
 

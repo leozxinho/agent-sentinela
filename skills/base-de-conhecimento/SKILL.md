@@ -1,7 +1,7 @@
 ---
 name: base-de-conhecimento
 user-invocable: false
-description: Base de conhecimento persistente do repositório em .sentinela/codekb/ - inventário determinístico (stack, estrutura, dependências entre módulos, rotas, entradas) gerado por script e uma visão de arquitetura escrita uma vez e atualizada só no que mudou, com detecção de deriva arquitetural (dependências novas entre módulos) entre execuções. Use na etapa 0 da auditoria e no diagnóstico do --dev para não reexplorar o projeto do zero, ou quando pedirem para documentar a arquitetura atual de um projeto existente.
+description: Base de conhecimento do repositório em .sentinela/codekb/ (inventário por script e visão de arquitetura) com deriva arquitetural. Use no início da auditoria e do --dev, ou para documentar a arquitetura.
 argument-hint: "[gerar | atualizar | status]"
 ---
 

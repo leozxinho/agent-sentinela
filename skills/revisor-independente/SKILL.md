@@ -1,7 +1,7 @@
 ---
 name: revisor-independente
 user-invocable: false
-description: Revisão independente de artefatos de arquitetura e engenharia (spec, contrato OpenAPI, modelo de ameaças, modelagem de domínio e portas, desenho de infraestrutura, propostas de arquitetura) por um revisor que não os produziu e não vê o raciocínio de quem produziu. Ciclo apontar, corrigir e revisar de novo até 3 rodadas, com veredito PRONTO ou NÃO PRONTO e artefatos congelados depois da revisão. Use nos gates do --dev (etapas 3 e 4; 2 e 4 no perfil infra; 4 no security-patch) e antes de apresentar propostas de arquitetura.
+description: Revisão independente de spec, contrato, ameaças, modelagem, infraestrutura e propostas de arquitetura por quem não os escreveu, até 3 rodadas, com veredito e congelamento. Use nos gates do --dev.
 argument-hint: "<artefato> [...] [--etapa N] [--slug <feature>]"
 ---
 

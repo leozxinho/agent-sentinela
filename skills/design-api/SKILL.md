@@ -1,7 +1,7 @@
 ---
 name: design-api
 user-invocable: false
-description: Transforma um requisito de negócio em contrato de API antes da implementação - recursos e rotas RESTful, schema OpenAPI 3.1, erros padronizados RFC 9457/7807 (problem+json), paginação, filtros, versionamento, idempotência e autenticação. Use ao criar ou alterar endpoints HTTP.
+description: Transforma requisito em contrato de API antes do código - rotas REST, OpenAPI 3.1, erros problem+json (RFC 9457), paginação, versionamento, idempotência e autenticação. Use ao criar ou alterar endpoints HTTP.
 argument-hint: "[requisito ou caminho do spec]"
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: grill-me
 user-invocable: false
-description: Inspeciona e desafia uma ideia, feature ou arquitetura antes de ir para o código - questiona premissas, requisitos ambíguos, casos de borda, alternativas mais simples, riscos e custo de manutenção, e fecha um spec curto aprovado pelo usuário. Use antes de implementar algo novo ou quando uma proposta parecer grande demais.
+description: Desafia ideia, feature ou arquitetura antes do código - premissas, requisitos ambíguos, casos de borda, alternativa mais simples, riscos - e fecha um spec curto aprovado. Use antes de implementar algo novo.
 argument-hint: "[ideia, feature ou caminho de um spec]"
 ---
 

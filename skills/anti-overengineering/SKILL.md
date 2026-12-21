@@ -1,7 +1,7 @@
 ---
 name: anti-overengineering
 user-invocable: false
-description: Audita complexidade desnecessária, abstrações sem uso real, excesso de classes/interfaces, design patterns sem necessidade, camadas que não agregam valor e generalizações prematuras. Use para manter o código simples, legível e sustentável.
+description: Audita complexidade desnecessária - abstrações sem uso, classes e interfaces demais, patterns e camadas sem valor, generalização prematura. Use para manter o código simples.
 argument-hint: "[caminho ou módulo opcional]"
 ---
 

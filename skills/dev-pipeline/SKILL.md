@@ -1,7 +1,7 @@
 ---
 name: dev-pipeline
 user-invocable: false
-description: Orquestra a ordem obrigatória de execução das skills para novas features (máquina de estados com quality gates, aplicada por script e hooks, com trilha de auditoria, revisão independente com artefatos congelados e volta controlada) - perfis feature, express, bugfix, refactor, security-patch, infra e migracao; diagnóstico, desafio do escopo, contrato de API, modelagem limpa, testes primeiro, implementação (incluindo visão computacional) e validação final de testes, arquitetura e segurança. Cada etapa gera um artefato que alimenta a próxima e bloqueia o avanço se o critério falhar. Use para criar ou alterar features com segurança.
+description: Pipeline obrigatório para criar ou alterar features - perfis, etapas com gates rodados por script, aprovações do usuário, revisão independente, congelamento e trilha. Use para implementar features com segurança.
 argument-hint: "<descrição da feature> [--perfil=feature|express|bugfix|refactor|security-patch|infra|migracao] [--from=<etapa>]"
 ---
 

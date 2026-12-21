@@ -1,7 +1,7 @@
 ---
 name: bug-hunter
 user-invocable: false
-description: Caça bugs lógicos, condições de corrida, problemas de concorrência/async, exceções não tratadas, falhas de validação, vazamento de recursos e inconsistências de estado, analisando fluxos completos. Use antes de releases, após features grandes ou quando houver comportamento inesperado.
+description: Caça bugs lógicos, condições de corrida, async mal usado, exceções não tratadas, validação falha, vazamento de recursos e estado inconsistente em fluxos completos. Use antes de releases ou em comportamento estranho.
 argument-hint: "[caminho, módulo ou fluxo opcional]"
 ---
 

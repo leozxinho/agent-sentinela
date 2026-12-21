@@ -1,7 +1,7 @@
 ---
 name: observability-auditor
 user-invocable: false
-description: Audita observabilidade e resiliência de serviços, APIs e workers - logs estruturados e correlação, métricas RED/USE, tracing, health checks (liveness/readiness), timeouts em toda chamada externa, retries com backoff e jitter, idempotência, graceful shutdown e tratamento de falha de dependências. Use antes de produção ou após incidentes difíceis de diagnosticar.
+description: Audita observabilidade e resiliência - logs estruturados, métricas RED/USE, tracing, health checks, timeouts, retries com backoff, idempotência e graceful shutdown. Use antes de produção ou após incidentes.
 argument-hint: "[caminho ou serviço opcional]"
 ---
 

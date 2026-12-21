@@ -1,6 +1,6 @@
 ---
 name: sentinela
-description: Atalho para o agente sentinela. Primeiro o usuário escolhe as áreas (Engenheiro de software, Arquiteto, Backend, Frontend, UI/UX, QA, DevOps; uma ou várias) e o sentinela usa só as etapas, skills e ferramentas delas. Sem flag faz auditoria completa (relatório com nota e evolução). --diff [base] audita só as mudanças da branch. --fix aplica correções CRITICAL/HIGH após a auditoria. --dev cria uma feature pelo pipeline com gates e aprovações do usuário.
+description: Atalho para o agente sentinela. Escolha as áreas; sem flag, auditoria completa com nota e evolução; --diff só as mudanças da branch; --fix corrige CRITICAL/HIGH; --dev cria feature pelo pipeline com gates.
 argument-hint: "[--papeis=backend,qa | --todos] [--diff [base] | --fix | --dev <feature> | caminho]"
 disable-model-invocation: true
 ---
