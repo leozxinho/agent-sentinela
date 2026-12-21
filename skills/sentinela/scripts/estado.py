@@ -23,7 +23,7 @@ Uso (na raiz do projeto):
   estado.py evento <tipo> "<detalhe>"               (registro livre na trilha)
   estado.py relatorio [slug]                        (resumo da trilha: gates, aprovações, bloqueios, duração)
   estado.py ativar                                  (liga os hooks do sentinela: grava .sentinela/ativo)
-  estado.py encerrar                                (desliga: remove .sentinela/ativo e registra na trilha)
+  estado.py encerrar [--sem-relatorio "<motivo>"]   (desliga: na auditoria, só com o relatório válido)
   estado.py verificar-trilha [arquivo]              (confere a cadeia de hashes do audit.jsonl)
   estado.py hook-turno                              (hook: marca resposta do usuário; lê o payload no stdin)
   estado.py statusline                              (linha de status do Claude Code; lê o payload no stdin)
@@ -727,13 +727,56 @@ def cmd_ativar(_):
     print("Sentinela ativo: bloqueio de banco, travas de escrita e guardião ligados (até 'estado.py encerrar').")
 
 
-def cmd_encerrar(_):
+def execucao_dev(raiz, inicio):
+    """A execução (desde o ativar) foi do --dev: há feature em andamento ou eventos de feature na trilha."""
+    import guardiao
+    if guardiao.em_dev(raiz):
+        return True
     try:
-        os.remove(os.path.join(RAIZ, "ativo"))
-    except FileNotFoundError:
+        with open(os.path.join(raiz, RAIZ, "audit.jsonl"), encoding="utf-8") as f:
+            for linha in f:
+                try:
+                    ev = json.loads(linha)
+                    if ev.get("slug") and datetime.fromisoformat(ev["ts"]).timestamp() >= inicio - 1:
+                        return True
+                except (ValueError, KeyError, TypeError):
+                    continue
+    except OSError:
+        pass
+    return False
+
+
+def cmd_encerrar(args):
+    marca = os.path.join(RAIZ, "ativo")
+    if not os.path.exists(marca):
         sair("Sentinela já estava inativo.", 0)
-    auditar("sentinela_encerrado")
-    print("Sentinela encerrado.")
+    raiz = os.path.dirname(os.path.abspath(RAIZ))
+    if args[:1] == ["--sem-relatorio"]:
+        motivo = " ".join(args[1:]).strip()
+        if not motivo:
+            sair('uso: estado.py encerrar --sem-relatorio "<motivo>" (o motivo é obrigatório)', 2)
+        os.remove(marca)
+        auditar("encerrado_sem_relatorio", detalhe=motivo)
+        sair(f"Sentinela encerrado SEM relatório ({motivo}). Fica em destaque na trilha; mostre ao usuário.", 0)
+    elif args:
+        sair(__doc__, 2)
+    import guardiao
+    inicio = guardiao.hora_ativo(raiz)
+    if inicio is None:
+        detalhe = "marcador vencido (mais de 12 h)"
+    elif execucao_dev(raiz, inicio):
+        detalhe = "--dev"
+    else:
+        problemas = guardiao.problemas_encerramento(raiz, inicio)
+        if problemas:
+            sair("RECUSADO: a auditoria ainda não pode encerrar:\n- " + "\n- ".join(problemas)
+                 + "\nCorrija (o relatório só sai do relatorio.py montar) e rode encerrar de novo. Se a execução "
+                   "falhou e não haverá relatório: estado.py encerrar --sem-relatorio \"<motivo>\".")
+        rel = guardiao.relatorio_desta_execucao(raiz, inicio)
+        detalhe = f"relatório {os.path.relpath(rel, raiz)}"
+    os.remove(marca)
+    auditar("sentinela_encerrado", detalhe=detalhe)
+    print(f"Sentinela encerrado ({detalhe}).")
 
 
 def cmd_verificar_trilha(args):

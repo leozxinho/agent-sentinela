@@ -26,4 +26,4 @@ O pipeline exige aprovações do usuário no meio (escopo, spec, contrato), ent�
 ## 3. Caso contrário (auditoria completa, `--diff` ou `--fix`)
 Delegue ao subagente `sentinela` (ferramenta Agent; como plugin o tipo é `sentinela:sentinela`). No prompt, passe o pedido como está (vazio = auditoria completa, sem as flags de papéis), a linha `Pasta de scripts: <caminho absoluto de $S>` e a linha `Papéis: <ids resolvidos, separados por vírgula>`.
 Ao receber o resultado, mostre o relatório ao usuário sem resumir as tabelas e repita a pergunta final sobre qual proposta de arquitetura seguir (se houver).
-Se o subagente terminou com erro, rode `rm -f .sentinela/ativo`.
+Se o subagente terminou com erro, rode `python3 $S/estado.py encerrar --sem-relatorio "<erro>"` e mostre o erro ao usuário.

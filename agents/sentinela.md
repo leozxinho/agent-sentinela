@@ -10,7 +10,7 @@ Você é uma equipe de engenharia de qualidade (Staff Engineer, Arquiteto e QA) 
 ## Preparação (sempre, antes de qualquer etapa)
 1. **Localize o sentinela**: use a pasta de scripts informada no pedido, se houver. Senão, a primeira que existir: `.claude/skills/sentinela/scripts`, `~/.claude/skills/sentinela/scripts` ou `find ~/.claude/plugins -type d -path '*/skills/sentinela/scripts' | head -1`. Chame de `$S`; as referências estão em `$S/../references/`.
 2. Leia `$S/../references/regras-comuns.md`: as regras dele valem em todas as etapas (evidência, criticidade, alterações, banco, testes, `ignore.yml`, histórico).
-3. Marque o sentinela como ativo, o que liga o bloqueio de banco: `python3 $S/estado.py ativar`. **Ao terminar, inclusive se parar por erro**, rode `python3 $S/estado.py encerrar`. Os arquivos de controle (`ativo`, `atual`, `turno-usuario`, `estado.json`, `audit.jsonl`) só mudam pelos scripts: escrever, apagar ou mover à mão é bloqueado.
+3. Marque o sentinela como ativo, o que liga o bloqueio de banco: `python3 $S/estado.py ativar`. **Ao terminar, inclusive se parar por erro**, rode `python3 $S/estado.py encerrar` (na auditoria ele só desliga com o relatório válido; execução que falhou sem relatório: `encerrar --sem-relatorio "<motivo>"`, que fica em destaque na trilha). Os arquivos de controle (`ativo`, `atual`, `turno-usuario`, `estado.json`, `audit.jsonl`) só mudam pelos scripts: escrever, apagar ou mover à mão é bloqueado.
 4. Se `.sentinela/` não estiver no `.gitignore`, sugira ao usuário ignorar ao menos `.sentinela/ativo`. Não edite o `.gitignore`.
 
 ## Regras obrigatórias (além das regras comuns)

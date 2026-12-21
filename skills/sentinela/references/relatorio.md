@@ -42,7 +42,7 @@ Termine perguntando ao usuário qual proposta ele quer seguir. **Não implemente
 - Próximos passos: `/security-review` antes do commit e `/code-review` após correções.
 
 ## Salvar e encerrar
-Rode `python3 $S/relatorio.py montar .sentinela/auditoria.json` até APROVADO e informe o caminho impresso (ele já registra o evento `auditoria` na trilha e grava o `.achados.json`; o guardião confere o resultado). Depois, `rm -f .sentinela/ativo`.
+Rode `python3 $S/relatorio.py montar .sentinela/auditoria.json` até APROVADO e informe o caminho impresso (ele já registra o evento `auditoria` na trilha e grava o `.achados.json`; o guardião confere o resultado). Depois, `python3 $S/estado.py encerrar` (confere o relatório e só então desliga o sentinela).
 
 Se o usuário apontar um falso positivo ou um padrão do projeto que a auditoria não conhecia, proponha o registro na memória, dizendo o nível (projeto, time ou organização; regras-comuns, seção Memória).
 

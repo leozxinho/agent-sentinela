@@ -304,6 +304,15 @@ def relatorio_desta_execucao(raiz, inicio):
     return max(novos, key=lambda p: p.stat().st_mtime) if novos else None
 
 
+def problemas_encerramento(raiz, inicio):
+    """O que falta para a auditoria desta execução poder encerrar (lista vazia: pode)."""
+    rel = relatorio_desta_execucao(raiz, inicio)
+    if rel is None:
+        return ["nenhum relatório salvo em .sentinela/auditorias/ nesta execução (references/relatorio.md, "
+                "'Salvar e encerrar')"]
+    return verificar_texto(rel.read_text(encoding="utf-8", errors="replace")) + validar_dados(raiz)
+
+
 def hook_fim():
     ctx = contexto_hook()
     if not ctx:
@@ -311,12 +320,7 @@ def hook_fim():
     d, raiz, inicio = ctx
     if "sentinela" not in str(d.get("agent_type") or ""):  # só o agente sentinela; sem o campo, não age
         return 0
-    rel = relatorio_desta_execucao(raiz, inicio)
-    if rel is None:
-        problemas = ["nenhum relatório salvo em .sentinela/auditorias/ nesta execução (references/relatorio.md, "
-                     "'Salvar e encerrar')"]
-    else:
-        problemas = verificar_texto(rel.read_text(encoding="utf-8", errors="replace")) + validar_dados(raiz)
+    problemas = problemas_encerramento(raiz, inicio)
     if not problemas:
         return 0
     if d.get("stop_hook_active"):  # já bloqueado uma vez: libera para não prender o agente em laço
@@ -324,7 +328,8 @@ def hook_fim():
         return 0
     registrar(raiz, "guardiao_fim_bloqueado", f"{len(problemas)} problema(s)")
     print("O guardião do sentinela não deixou encerrar ainda:\n- " + "\n- ".join(problemas)
-          + "\nCorrija e, ao terminar, rode 'rm -f .sentinela/ativo'.", file=sys.stderr)
+          + f"\nCorrija e, ao terminar, rode 'python3 {os.path.join(os.path.dirname(os.path.abspath(__file__)), 'estado.py')}"
+          " encerrar' (ele confere o relatório antes de desligar o sentinela).", file=sys.stderr)
     return 2
 
 

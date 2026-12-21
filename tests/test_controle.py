@@ -147,10 +147,10 @@ def test_ativar_e_encerrar(projeto, estado):
     (projeto / ".sentinela" / "ativo").unlink()
     assert estado("ativar").returncode == 0
     assert (projeto / ".sentinela" / "ativo").is_file()
-    assert estado("encerrar").returncode == 0
+    assert estado("encerrar", "--sem-relatorio", "teste sem auditoria").returncode == 0
     assert not (projeto / ".sentinela" / "ativo").exists()
     eventos = [e["evento"] for e in trilha(projeto)]
-    assert eventos[-2:] == ["sentinela_ativado", "sentinela_encerrado"]
+    assert eventos[-2:] == ["sentinela_ativado", "encerrado_sem_relatorio"]
 
 
 @pytest.mark.parametrize("cmd", [

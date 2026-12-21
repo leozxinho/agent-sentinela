@@ -77,7 +77,7 @@ else
   if [ -f .sentinela/ativo ]; then
     criado="$(head -c 20 .sentinela/ativo | tr -dc '0-9')"
     if [ -n "$criado" ] && [ $(( $(date +%s) - criado )) -ge 43200 ]; then
-      aviso ".sentinela/ativo com mais de 12 h (execução anterior não terminou): rm -f .sentinela/ativo"
+      aviso ".sentinela/ativo com mais de 12 h (execução anterior não terminou): python3 $(dirname "$0")/estado.py encerrar"
     else
       ok "sentinela ativo agora (bloqueios ligados)"
     fi
