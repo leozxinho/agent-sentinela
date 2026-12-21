@@ -37,7 +37,7 @@ def main():
         sys.exit(2)
     try:
         spec = carregar(sys.argv[1])
-    except Exception as e:  # arquivo ilegível ou YAML inválido
+    except Exception as e:  # noqa: BLE001 - arquivo ilegível ou YAML inválido (o tipo do erro do parser varia)
         print(f"ERRO: não foi possível ler o contrato: {e}")
         sys.exit(2)
     if not isinstance(spec, dict):

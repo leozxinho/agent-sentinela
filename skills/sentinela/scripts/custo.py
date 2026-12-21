@@ -33,7 +33,9 @@ def transcritos_do_projeto(raiz):
 
 def analisar(caminho):
     contexto, resultados, pendentes, tot = [], [], {}, {"lido": 0, "gravado": 0, "saida": 0}
-    for linha in open(caminho, encoding="utf-8"):
+    with open(caminho, encoding="utf-8") as f:
+        linhas = f.readlines()
+    for linha in linhas:
         try:
             ev = json.loads(linha)
         except ValueError:

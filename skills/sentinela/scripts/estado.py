@@ -99,7 +99,7 @@ def commit():
     try:
         r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5)
         return r.stdout.strip() or None
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return None
 
 
@@ -289,7 +289,8 @@ def cmd_status(args):
     slug = args[0] if args else None
     if not slug:
         try:
-            slug = open(os.path.join(RAIZ, "atual"), encoding="utf-8").read().strip()
+            with open(os.path.join(RAIZ, "atual"), encoding="utf-8") as f:
+                slug = f.read().strip()
         except FileNotFoundError:
             sair("Nenhuma feature em andamento.", 0)
     mostrar(carregar(slug))
@@ -752,7 +753,7 @@ def cmd_hook_turno(_):
     """Hook UserPromptSubmit / PostToolUse(AskUserQuestion): nunca bloqueia."""
     try:
         cwd = json.load(sys.stdin).get("cwd") or os.getcwd()
-    except Exception:
+    except Exception:  # noqa: BLE001 - hook nunca falha: payload ausente, inválido ou de formato inesperado
         cwd = os.getcwd()
     d = comum.achar_sentinela(cwd)
     if d and os.path.isfile(os.path.join(d, RAIZ, "atual")):
@@ -835,13 +836,14 @@ def cmd_statusline(_):
     try:
         d = json.load(sys.stdin)
         cwd = (d.get("workspace") or {}).get("current_dir") or d.get("cwd") or os.getcwd()
-    except Exception:
+    except Exception:  # noqa: BLE001 - linha de status nunca falha: payload de formato inesperado
         cwd = os.getcwd()
     try:
         pasta = comum.achar_sentinela(cwd)
         if not pasta or not os.path.isfile(os.path.join(pasta, RAIZ, "atual")):
             return
-        slug = open(os.path.join(pasta, RAIZ, "atual"), encoding="utf-8").read().strip()
+        with open(os.path.join(pasta, RAIZ, "atual"), encoding="utf-8") as f:
+            slug = f.read().strip()
         if not comum.slug_valido(slug):
             return
         with open(os.path.join(pasta, RAIZ, slug, "estado.json"), encoding="utf-8") as f:
@@ -860,7 +862,7 @@ def cmd_statusline(_):
         elif (et.get("revisao") or {}).get("veredito") in ("pronto", "pendencias"):
             extra += " · revisado (congelado)"
         print(f"sentinela ▶ {slug} {pos}/{len(etapas)} {ETAPAS[e['atual']]}{extra}")
-    except Exception:
+    except Exception:  # noqa: BLE001 - linha de status nunca falha: estado ilegível não imprime nada
         return
 
 

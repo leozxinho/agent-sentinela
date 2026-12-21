@@ -55,7 +55,8 @@ def arquivos(raizes):
 def analisar(caminho):
     achados = []
     try:
-        linhas = open(caminho, encoding="utf-8", errors="replace").read().splitlines()
+        with open(caminho, encoding="utf-8", errors="replace") as f:
+            linhas = f.read().splitlines()
     except OSError:
         return achados
     for i, linha in enumerate(linhas, 1):

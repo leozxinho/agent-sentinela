@@ -3,4 +3,4 @@ line-length = 130
 extend-exclude = ["evals/fixture-api"]
 
 [lint]
-select = ["E", "F", "W", "B"]
+select = ["E", "F", "W", "B", "SIM115", "BLE001"]

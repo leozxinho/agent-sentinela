@@ -405,7 +405,7 @@ def controle(ti, cwd):
 def main():
     try:
         d = json.load(sys.stdin)
-    except Exception:
+    except Exception:  # noqa: BLE001 - hook: payload ilegível não bloqueia o trabalho
         return 0
     ti = d.get("tool_input")
     cwd = d.get("cwd") or os.getcwd()

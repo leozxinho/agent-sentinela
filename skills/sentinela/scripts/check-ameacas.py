@@ -40,7 +40,8 @@ def achar(sec, prefixo):
 
 def ids_do_spec(pasta):
     try:
-        texto = open(os.path.join(pasta, "spec.md"), encoding="utf-8").read()
+        with open(os.path.join(pasta, "spec.md"), encoding="utf-8") as f:
+            texto = f.read()
     except OSError:
         return None
     return set(re.findall(r"^\s*-\s*\**((?:R|RNF|CA)\d+)\b", texto, re.M))
@@ -52,7 +53,8 @@ def main():
         return 2
     pasta = sys.argv[1]
     try:
-        texto = open(os.path.join(pasta, "ameacas.md"), encoding="utf-8").read()
+        with open(os.path.join(pasta, "ameacas.md"), encoding="utf-8") as f:
+            texto = f.read()
     except OSError:
         print(f"ameacas.md não encontrado em {pasta}.")
         return 2

@@ -86,7 +86,7 @@ def rotas_sem_requisito(pasta, reqs):
     except ImportError:
         print("AVISO: PyYAML ausente; rotas do openapi.yaml não conferidas contra os requisitos.")
         return []
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 - YAML inválido: o tipo do erro do parser varia
         return [f"{arq} ilegível: {e}"]
     falhas = []
     for rota, ops in (doc.get("paths") or {}).items():
@@ -106,7 +106,8 @@ def rotas_sem_requisito(pasta, reqs):
 
 def origens_do_diagnostico(pasta):
     try:
-        texto = open(os.path.join(pasta, "estado.md"), encoding="utf-8").read()
+        with open(os.path.join(pasta, "estado.md"), encoding="utf-8") as f:
+            texto = f.read()
     except FileNotFoundError:
         return []
     linhas = achar(secoes(texto), "diagnóstico") or achar(secoes(texto), "diagnostico")
@@ -127,7 +128,8 @@ def main():
         sys.exit(2)
     pasta = args[0]
     try:
-        spec = open(os.path.join(pasta, "spec.md"), encoding="utf-8").read()
+        with open(os.path.join(pasta, "spec.md"), encoding="utf-8") as f:
+            spec = f.read()
     except FileNotFoundError:
         print(f"ERRO: {pasta}/spec.md não encontrado.")
         sys.exit(2)
@@ -160,7 +162,10 @@ def main():
     avisos += origens_do_diagnostico(pasta)
 
     try:
-        mapa = None if so_spec else open(os.path.join(pasta, "testes.md"), encoding="utf-8").read().splitlines()
+        mapa = None
+        if not so_spec:
+            with open(os.path.join(pasta, "testes.md"), encoding="utf-8") as f:
+                mapa = f.read().splitlines()
     except FileNotFoundError:
         mapa = None
         falhas.append("testes.md não encontrado (mapa critério -> teste).")

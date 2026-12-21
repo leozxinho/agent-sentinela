@@ -36,13 +36,16 @@ def carregar_locales(pasta):
     for nome in sorted(os.listdir(pasta)):
         caminho = os.path.join(pasta, nome)
         if nome.endswith(".json") and os.path.isfile(caminho):
-            idiomas[nome[:-5]] = achatar(json.load(open(caminho, encoding="utf-8")))
+            with open(caminho, encoding="utf-8") as f:
+                idiomas[nome[:-5]] = achatar(json.load(f))
         elif os.path.isdir(caminho):
             chaves = {}
             for arq in sorted(os.listdir(caminho)):
                 if arq.endswith(".json"):
                     ns = arq[:-5]
-                    for k, v in achatar(json.load(open(os.path.join(caminho, arq), encoding="utf-8"))).items():
+                    with open(os.path.join(caminho, arq), encoding="utf-8") as f:
+                        dados = json.load(f)
+                    for k, v in achatar(dados).items():
                         chaves[f"{ns}:{k}"] = v
             if chaves:
                 idiomas[nome] = chaves
@@ -57,9 +60,10 @@ def usos_no_codigo(pasta):
             if os.path.splitext(n)[1] not in EXT_CODIGO:
                 continue
             caminho = os.path.join(d, n)
-            for i, linha in enumerate(open(caminho, encoding="utf-8", errors="replace"), 1):
-                for m in USO.finditer(linha):
-                    usos.setdefault(m.group(1), f"{caminho}:{i}")
+            with open(caminho, encoding="utf-8", errors="replace") as f:
+                for i, linha in enumerate(f, 1):
+                    for m in USO.finditer(linha):
+                        usos.setdefault(m.group(1), f"{caminho}:{i}")
     return usos
 
 

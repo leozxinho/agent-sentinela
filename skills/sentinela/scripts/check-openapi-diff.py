@@ -281,7 +281,7 @@ def carregar_consumidores(caminho):
         return None
     try:
         dados = carregar(caminho) or []
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001 - YAML ou JSON inválido: o tipo do erro do parser varia
         erro(f"não foi possível ler {caminho}: {e}")
     mapa = []
     for item in dados if isinstance(dados, list) else []:

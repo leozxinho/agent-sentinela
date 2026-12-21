@@ -99,7 +99,7 @@ def contexto_hook():
         return None
     try:
         d = json.load(sys.stdin)
-    except Exception:
+    except Exception:  # noqa: BLE001 - hook: payload ilegível desliga o guardião, nunca trava o trabalho
         return None
     raiz = comum.achar_sentinela(d.get("cwd") or os.getcwd())
     if not raiz:

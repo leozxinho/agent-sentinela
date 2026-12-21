@@ -31,7 +31,8 @@ def main():
         print(__doc__)
         return 2
     try:
-        texto = open(os.path.join(sys.argv[1], "migracao.md"), encoding="utf-8").read()
+        with open(os.path.join(sys.argv[1], "migracao.md"), encoding="utf-8") as f:
+            texto = f.read()
     except OSError:
         print(f"migracao.md não encontrado em {sys.argv[1]}.")
         return 2
