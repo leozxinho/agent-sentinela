@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- **Guardião (`guardiao.py`)**: cão de guarda determinístico, sem custo de API. Hooks do plugin: `hook-skill` (PreToolUse em Skill/Read) bloqueia skill do sentinela fora das áreas escolhidas nesta execução; `hook-relatorio` (PostToolUse) confere o relatório salvo em `.sentinela/auditorias/`; `hook-fim` (SubagentStop) não deixa o agente sentinela encerrar sem relatório ou com relatório incompleto (bloqueia uma vez, depois libera e registra). `guardiao.py verificar` serve também para Kiro e CI. Fora do `--dev` (que tem os gates do `estado.py`); `SENTINELA_GUARDIAO=0` desliga.
 - **`check-deps.py` lê imports com `ast`**: import tardio numa função não reprova quando o mesmo arquivo confere o pacote com `try/except ImportError` em outro ponto; `httpx` conta como usado com o `TestClient` do FastAPI/Starlette. Corrige: pacotes começando com `http` (`httpx`, `httpcore`, `httplib2`) eram ignorados no `requirements.txt`.
 - **`codekb.py metricas`**: arquivo citado pelo caminho ou pelo nome (subprocess, importlib, hooks, CI) conta como uso e, em teste, como testado; antes, scripts rodados assim saíam como órfãos e sem teste.
 - **`check-deps.py` em monorepo**: cada arquivo é conferido contra os manifestos da própria pasta e das de cima (a raiz do workspace vale para todos; o pacote irmão, não; `requirements/` vale para a pasta de cima, e qualquer `.txt` dentro dela conta como manifesto). Antes, o manifesto de um pacote satisfazia o import de outro. Arquivos sem manifesto acima aparecem em "Não conferidos".

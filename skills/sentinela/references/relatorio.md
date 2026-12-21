@@ -42,7 +42,7 @@ Termine perguntando ao usuário qual proposta ele quer seguir. **Não implemente
 - Próximos passos: `/security-review` antes do commit e `/code-review` após correções.
 
 ## Salvar e encerrar
-Salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md` com o cabeçalho YAML de regras-comuns e informe o caminho. Registre na trilha: `python3 $S/estado.py evento auditoria "<modo> nota=<nota> arquivo=<caminho>"`. Depois, `rm -f .sentinela/ativo`.
+Salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md` com o cabeçalho YAML de regras-comuns e informe o caminho. Confira com `python3 $S/guardiao.py verificar <caminho>` e corrija até APROVADO (no Claude Code o guardião também confere sozinho, por hook). Registre na trilha: `python3 $S/estado.py evento auditoria "<modo> nota=<nota> arquivo=<caminho>"`. Depois, `rm -f .sentinela/ativo`.
 
 Se o usuário apontar um falso positivo ou um padrão do projeto que a auditoria não conhecia, proponha o registro na memória, dizendo o nível (projeto, time ou organização; regras-comuns, seção Memória).
 

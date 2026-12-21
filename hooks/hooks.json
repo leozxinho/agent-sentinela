@@ -1,5 +1,5 @@
 {
-  "description": "Bloqueia acesso a banco enquanto o sentinela está ativo; no --dev, bloqueia escrita de código antes da etapa 4 e registra as respostas do usuário para validar aprovações; no início da sessão, carrega o steering do sentinela (persona de mentor + verificação de impacto).",
+  "description": "Bloqueia acesso a banco enquanto o sentinela está ativo; no --dev, bloqueia escrita de código antes da etapa 4 e registra as respostas do usuário para validar aprovações; no início da sessão, carrega o steering do sentinela (persona de mentor + verificação de impacto); o guardião bloqueia skill fora das áreas escolhidas e não deixa o agente encerrar sem relatório completo.",
   "hooks": {
     "PreToolUse": [
       {
@@ -18,6 +18,16 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/guard-escrita.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Skill|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/guardiao.py\" hook-skill",
             "timeout": 10
           }
         ]
@@ -44,6 +54,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/guardiao.py\" hook-relatorio",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -52,6 +72,17 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/steering.sh\" --sessao",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/guardiao.py\" hook-fim",
             "timeout": 10
           }
         ]
