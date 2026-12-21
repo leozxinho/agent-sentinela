@@ -29,7 +29,7 @@ Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer s
 - `check-workflows.py [.github/workflows]`: segurança do GitHub Actions (pull_request_target, injeção de script, permissões, actions sem SHA).
 - `check-secrets.py [caminhos]`: segredos versionados nos arquivos rastreados (valores mascarados).
 - `perfil.py ler|salvar|apagar`: perfil de mentoria usado pelo steering (`~/.mentor-agent/profile.json`).
-- `steering.sh [--sessao | --sem-perfil]`: imprime o steering (`references/steering.md`) para o Claude Code; `--sessao` é o hook `SessionStart` (só em repositório git), `--sem-perfil` é o `install.sh`.
+- `steering.sh [--sessao | --sem-perfil]`: imprime o steering (`references/steering.md`) para o Claude Code; `--sessao` é o hook `SessionStart` (só em projeto com `.sentinela/` na pasta ou acima), `--sem-perfil` é o `install.sh`.
 - `check-trace.py <pasta da feature>`: gate de rastreabilidade requisito → critério → teste. Saída 0 aprovado, 1 reprovado, 2 spec sem IDs.
 - `block-db.sh`: hook que bloqueia acesso a banco (não chame manualmente).
 - `guard-escrita.py`: hook que bloqueia escrita de código nas etapas 1 a 3 do `--dev` (não chame manualmente).

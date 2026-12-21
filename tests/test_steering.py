@@ -141,7 +141,7 @@ def test_install_sh_importa_steering_no_claude_md(tmp_path):
     assert list((home / "backups").glob("*/CLAUDE.md"))
 
 
-def test_steering_sessao_so_em_repositorio_git(tmp_path_factory, projeto):
+def test_steering_sessao_fora_de_projeto_nao_injeta(tmp_path_factory, projeto):
     fora = tmp_path_factory.mktemp("fora-do-git")
     tmp_path = tmp_path_factory.mktemp("perfil")
     assert rodar("steering.sh", "--sessao", entrada={"cwd": str(fora)}).stdout == ""
@@ -157,3 +157,15 @@ def test_steering_enxuto_e_roteia_todas_as_mentorias():
     for skill in ("verificar-impacto", "debug-socratico", "pr-review", "caderno-evolucao"):
         assert f"`{skill}`" in texto
         assert (REPO / "skills" / skill / "SKILL.md").is_file()
+
+
+def test_steering_sessao_so_em_projeto_com_sentinela(tmp_path_factory, projeto):
+    """P2.2: o hook SessionStart só injeta o steering em projeto com .sentinela/ (na pasta ou acima)."""
+    so_git = tmp_path_factory.mktemp("so-git")
+    subprocess.run(["git", "init", "-q"], cwd=so_git, check=True)
+    assert rodar("steering.sh", "--sessao", entrada={"cwd": str(so_git)}).stdout == ""
+    sub = projeto / "app" / "api"
+    sub.mkdir(parents=True)
+    assert rodar("steering.sh", "--sessao", entrada={"cwd": str(sub)}).stdout.startswith("# Sentinela")
+    sempre = rodar("steering.sh", "--sessao", entrada={"cwd": str(so_git)}, env={"SENTINELA_STEERING": "sempre"})
+    assert sempre.stdout.startswith("# Sentinela")

@@ -124,7 +124,7 @@ No `--dev`, o plugin também traz:
 - **Arquivos de controle protegidos**: `estado.json`, `atual`, `turno-usuario`, `ativo` e `audit.jsonl` não aceitam escrita, remoção nem movimentação pelo agente (Write/Edit/Bash); só os scripts mexem neles. `estado.json` e `turno-usuario` levam HMAC com chave fora do projeto (`~/.sentinela/chave`, criada no primeiro uso, 0600): alteração por fora é recusada e registrada como `estado_adulterado`. Limite: quem tem acesso ao seu usuário no sistema lê a chave; a proteção é contra o agente, não contra você.
 - **Aprovação verificada** (`estado.py hook-turno`, em UserPromptSubmit e após AskUserQuestion): `estado.py aprovar` só aceita se o usuário respondeu depois do pedido. Sem os hooks (instalação manual, atalho do Kiro), `aprovar --nao-verificada` registra a aprovação como não verificada; o script só aceita essa opção quando `install.sh` ou `install-kiro.sh` gravou o marcador `~/.sentinela/sem-hooks` e o projeto não tem `.sentinela/turno-usuario` (sinal de que o hook funciona). Aprovação não verificada aparece em destaque na linha de status e no `estado.py relatorio`.
 
-Em toda sessão, o hook `SessionStart` carrega o **steering do sentinela** (persona de mentor + verificação de impacto; ver seção Steering). Desligar: `SENTINELA_STEERING=0`.
+Nas sessões abertas em projeto que já usa o sentinela (com `.sentinela/` na pasta ou acima), o hook `SessionStart` carrega o **steering do sentinela** (persona de mentor + verificação de impacto; ver seção Steering). Desligar: `SENTINELA_STEERING=0`.
 
 ## Limites das travas
 
@@ -194,7 +194,7 @@ Mentorias sob demanda, roteadas pelo steering:
 
 | Onde | Como é carregado | Desligar |
 |---|---|---|
-| Claude Code (plugin) | hook `SessionStart` (`steering.sh --sessao`) injeta o steering no início de cada sessão **em repositório git**, já com o perfil lido | `SENTINELA_STEERING=0` no ambiente (`=sempre` injeta também fora de repositório git) |
+| Claude Code (plugin) | hook `SessionStart` (`steering.sh --sessao`) injeta o steering no início de cada sessão **em projeto com `.sentinela/`** (na pasta ou acima; a pasta nasce na primeira execução do `/sentinela`), já com o perfil lido | `SENTINELA_STEERING=0` no ambiente (`=sempre` injeta em qualquer pasta) |
 | Claude Code (manual) | `install.sh` grava `~/.claude/sentinela-steering.md` e adiciona `@~/.claude/sentinela-steering.md` ao `~/.claude/CLAUDE.md` (com backup; removido no `--uninstall`) | `./install.sh --sem-steering` |
 | Kiro | `install-kiro.sh` grava `<kiro>/steering/sentinela.md` (`inclusion: always`) e o inclui nos recursos do agente | `./install-kiro.sh --sem-steering` |
 
@@ -242,7 +242,7 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/regras-comuns.md`.
 | `adr.py pasta\|lista\|novo\|status\|verificar` | ADRs: detecta a pasta e o estilo de nome, numera sem reutilizar, aplica o modelo, mantém o `index.md` e marca substituídos. `verificar`: todo ADR aceito precisa de uma regra em `arquitetura.yml` que o cite ou de um teste/script existente em "Como verificar" |
 | `ponte-aidlc.py detectar\|requisitos\|cobertura` | Lê o AI-DLC do projeto (`aidlc/`): requisitos aprovados (FR, NFR, US, AC), GAP/ORPHAN do `traceability.json` e ids sem teste. Só leitura |
 | `check-openapi-diff.py <contrato> [base]` | Quebra de contrato contra a base (merge-base, num `git worktree` temporário para manter `$ref` relativos) ou `--base-arquivo`. Motor: `oasdiff` se instalado, senão comparação interna. Com `api-consumers.yaml`, diz quais consumidores quebram. `--rota "GET /path"` (repetível) filtra por rota; `--json` para saída estruturada. 0 sem quebra, 1 quebra, 2 erro |
-| `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em repositório git; `--sem-perfil`: saída estática do `install.sh`) |
+| `steering.sh [--sessao \| --sem-perfil]` | Imprime o steering para o Claude Code (`--sessao`: hook `SessionStart` do plugin, só em projeto com `.sentinela/`; `--sem-perfil`: saída estática do `install.sh`) |
 | `papeis.py menu\|lista\|resolver [--curto]\|salvar\|salvo\|verificacoes` | Áreas escolhidas (`references/papeis.json`) → etapas, skills, scripts, validações do `--dev` e catálogo de verificações. `menu` gera as perguntas do seletor |
 | `custo.py [--ultimas N]` | Consumo de tokens das últimas execuções do agente sentinela no projeto (transcritos locais do Claude Code): turnos, base fixa, total relido, saída e o que mais pesou. Para medir se uma mudança reduziu o gasto |
 | `varrer.py [--papeis X\|--todos] [--diff [base]] [--json\|--resumo [ARQ]\|--sarif ARQ] [--falhar-em SEV]` | Padrões automáticos dos catálogos: candidatos com `arquivo:linha`, respeitando aceites. Reprova em HIGH por padrão |

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Imprime o steering do sentinela (persona de mentor, roteamento das mentorias e regras fixas).
-# - Plugin do Claude Code: hook SessionStart com --sessao (lê o payload no stdin); só injeta se a pasta
-#   da sessão for um repositório git, e já traz o perfil lido.
+# - Plugin do Claude Code: hook SessionStart com --sessao (lê o payload no stdin); só injeta em projeto
+#   que usa o sentinela (.sentinela/ na pasta da sessão ou acima), e já traz o perfil lido.
 # - Instalação manual: install.sh grava a saída (--sem-perfil) em ~/.claude/sentinela-steering.md,
 #   importado pelo ~/.claude/CLAUDE.md.
-# SENTINELA_STEERING=0 desliga; SENTINELA_STEERING=sempre injeta também fora de repositório git.
+# SENTINELA_STEERING=0 desliga; SENTINELA_STEERING=sempre injeta em qualquer pasta.
 # Uso: steering.sh [--sessao | --sem-perfil]
 set -u
 modo="${SENTINELA_STEERING:-1}"
@@ -16,8 +16,12 @@ fonte="$S/../references/steering.md"
 if [ "${1:-}" = "--sessao" ]; then
   cwd="$(python3 -c 'import json, sys; print(json.load(sys.stdin).get("cwd") or "")' 2>/dev/null)"
   cwd="${cwd:-$PWD}"
-  if [ "$modo" != "sempre" ] && ! git -C "$cwd" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    exit 0
+  if [ "$modo" != "sempre" ]; then
+    dir="$cwd"
+    while [ ! -d "$dir/.sentinela" ]; do
+      [ "$dir" = "/" ] || [ -z "$dir" ] && exit 0
+      dir="$(dirname "$dir")"
+    done
   fi
 fi
 
