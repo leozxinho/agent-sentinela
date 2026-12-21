@@ -271,7 +271,7 @@ bash <scripts do sentinela>/doctor.sh          # na raiz de um projeto auditado:
 ## Desenvolvimento
 
 ```bash
-python3 -m pytest -q tests     # testes dos scripts e hooks (sem custo de API)
+python3 -m pytest -q           # testes dos scripts e hooks (pytest.ini: só tests/; sem custo de API)
 ruff check .                    # lint (config em ruff.toml; o fixture de eval fica de fora)
 python3 evals/validar.py        # scripts x gabarito do projeto de exemplo (sem custo)
 ./release.sh 2.9.0              # prepara uma versão: plugin.json, marketplace.json, CHANGELOG e tags dos exemplos

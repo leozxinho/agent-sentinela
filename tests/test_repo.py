@@ -58,3 +58,12 @@ def test_versao_consistente_em_todo_o_repositorio():
     for arq in ("README.md", "examples/ci-sem-ia.yml", ".pre-commit-hooks.yaml"):
         tags = set(re.findall(r"\bv(\d+\.\d+\.\d+)\b", (REPO / arq).read_text()))
         assert tags <= {plugin}, f"{arq} cita v{', v'.join(sorted(tags - {plugin}))}; versão atual é {plugin}"
+
+
+def test_pytest_na_raiz_so_coleta_tests():
+    """P1.5: 'pytest' sem argumentos na raiz não coleta as fixtures de eval (evals/fixture-api/tests)."""
+    import configparser
+    ini = configparser.ConfigParser()
+    assert ini.read(REPO / "pytest.ini"), "falta pytest.ini na raiz"
+    assert ini.get("pytest", "testpaths", fallback="").split() == ["tests"]
+    assert list((REPO / "evals").rglob("test_*.py")), "o caso que motivou a regra sumiu: revise este teste"
