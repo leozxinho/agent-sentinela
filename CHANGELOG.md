@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 2.10.0
 
 - **Guardião (`guardiao.py`)**: cão de guarda determinístico, sem custo de API. Hooks do plugin: `hook-skill` (PreToolUse em Skill/Read) bloqueia skill do sentinela fora das áreas escolhidas nesta execução; `hook-relatorio` (PostToolUse) confere o relatório salvo em `.sentinela/auditorias/`; `hook-fim` (SubagentStop) não deixa o agente sentinela encerrar sem relatório ou com relatório incompleto (bloqueia uma vez, depois libera e registra). `guardiao.py verificar` serve também para Kiro e CI. Fora do `--dev` (que tem os gates do `estado.py`); `SENTINELA_GUARDIAO=0` desliga.
 - **`check-deps.py` lê imports com `ast`**: import tardio numa função não reprova quando o mesmo arquivo confere o pacote com `try/except ImportError` em outro ponto; `httpx` conta como usado com o `TestClient` do FastAPI/Starlette. Corrige: pacotes começando com `http` (`httpx`, `httpcore`, `httplib2`) eram ignorados no `requirements.txt`.

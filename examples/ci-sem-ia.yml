@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: leozxinho/agent-sentinela
-          ref: v2.9.1            # fixe numa tag ou SHA
+          ref: v2.10.0            # fixe numa tag ou SHA
           path: .sentinela-plugin
       - run: python -m pip install -q pyyaml
       - name: Padrões dos catálogos (só arquivos alterados)
