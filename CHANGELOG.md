@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 2.12.0
 
 - **O relatório só sai do `relatorio.py`**: o guardião bloqueia Write/Edit em `.sentinela/auditorias/` (`hook-escrita`, PreToolUse) e o `hook-fim` recusa relatório sem `gerado_por: relatorio.py` ou com `.sentinela/auditoria.json` inválido. `guardiao.py verificar` também exige o `gerado_por`. Sai o `hook-relatorio` (PostToolUse), que ficou sem uso.
 - **Áreas e rótulos numa fonte só**: `relatorio.py` lê de `references/papeis.json` (campo `rotulo_area` de cada etapa) em vez de ter a lista no código.
