@@ -2,6 +2,17 @@
   "name": "sentinela",
   "version": "2.12.0",
   "description": "Equipe de qualidade e desenvolvimento: auditoria completa ou incremental (--diff) com nota, pipeline de features com gates (--dev) e bloqueio de acesso a banco durante a execução.",
-  "author": { "name": "sentinela" },
-  "keywords": ["auditoria", "seguranca", "clean-architecture", "tdd", "qualidade"]
+  "author": {
+    "name": "sentinela"
+  },
+  "homepage": "https://github.com/leozxinho/agent-sentinela",
+  "repository": "https://github.com/leozxinho/agent-sentinela",
+  "license": "Apache-2.0",
+  "keywords": [
+    "auditoria",
+    "seguranca",
+    "clean-architecture",
+    "tdd",
+    "qualidade"
+  ]
 }

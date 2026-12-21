@@ -78,3 +78,14 @@ def test_readme_nao_promete_trava_absoluta():
     limites = readme.split("## Limites das travas", 1)[1].split("\n## ", 1)[0]
     for termo in ("texto do comando", "python3", "chave", "--manual", "--nao-verificada"):
         assert termo in limites, termo
+
+
+def test_licenca_apache_e_metadados_do_plugin():
+    """P2.1: LICENSE com o texto da Apache-2.0 e plugin.json com license, homepage e repository."""
+    licenca = (REPO / "LICENSE").read_text()
+    assert "Apache License" in licenca and "Version 2.0, January 2004" in licenca
+    assert "END OF TERMS AND CONDITIONS" in licenca
+    plugin = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())
+    assert plugin["license"] == "Apache-2.0"
+    assert plugin["homepage"] == plugin["repository"] == "https://github.com/leozxinho/agent-sentinela"
+    assert "Apache-2.0" in (REPO / "README.md").read_text()

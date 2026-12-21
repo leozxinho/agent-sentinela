@@ -312,3 +312,7 @@ tests/                 testes dos scripts e hooks (pytest)
 examples/              workflow de CI
 install.sh             instalação manual / --uninstall
 ```
+
+## Licença
+
+Apache-2.0 (arquivo `LICENSE`).
