@@ -453,6 +453,10 @@ def main():
     try:
         with open(os.path.join(raiz, ".sentinela", "atual"), encoding="utf-8") as f:
             slug = f.read().strip()
+        if not comum.slug_valido(slug):
+            print(f"BLOQUEADO pelo sentinela: .sentinela/atual com {comum.msg_slug(slug)} Peça ao usuário para "
+                  "corrigir o arquivo.", file=sys.stderr)
+            return 2
         arq_estado = os.path.join(raiz, ".sentinela", slug, "estado.json")
         with open(arq_estado, encoding="utf-8") as f:
             estado = json.load(f)

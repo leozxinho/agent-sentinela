@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
 from datetime import datetime
@@ -24,6 +25,16 @@ except ImportError:  # Windows sem WSL: grava sem trava (escrita concorrente na 
     fcntl = None
 
 CONTROLE = ("ativo", "atual", "turno-usuario", "audit.jsonl")
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+
+
+def slug_valido(slug):
+    return isinstance(slug, str) and SLUG.fullmatch(slug) is not None
+
+
+def msg_slug(slug):
+    return (f"slug inválido: {slug!r}. Use de 1 a 64 caracteres: letras minúsculas, números e hífen, começando por "
+            "letra ou número (ex.: cadastro-camera).")
 ZERO = "0" * 64
 
 

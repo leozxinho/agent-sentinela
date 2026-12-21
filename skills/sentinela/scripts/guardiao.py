@@ -99,9 +99,13 @@ def hora_ativo(raiz):
 def em_dev(raiz):
     """Pipeline --dev em andamento: os gates do estado.py governam, não o guardião."""
     try:
-        slug = open(os.path.join(raiz, ".sentinela", "atual"), encoding="utf-8").read().strip()
-        estado = json.load(open(os.path.join(raiz, ".sentinela", slug, "estado.json"), encoding="utf-8"))
-    except Exception:
+        with open(os.path.join(raiz, ".sentinela", "atual"), encoding="utf-8") as f:
+            slug = f.read().strip()
+        if not comum.slug_valido(slug):
+            return False
+        with open(os.path.join(raiz, ".sentinela", slug, "estado.json"), encoding="utf-8") as f:
+            estado = json.load(f)
+    except (OSError, ValueError):
         return False
     return estado.get("status") == "em_andamento"
 

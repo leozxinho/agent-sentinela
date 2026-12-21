@@ -40,6 +40,7 @@ Gate por etapa (rodado pelo script, com comando, código de saída e hash da sa�
      (rota com QUEBRA só passa com "Quebra de contrato aceita: <MÉTODO> <rota>" no spec.md)
   1 e 2: sem verificação automática (os critérios dessas etapas são aprovados pelo usuário).
 Configuração (config) só até a etapa 3: o usuário a vê no status antes de aprovar; depois fica travada.
+<slug>: 1 a 64 caracteres, ^[a-z0-9][a-z0-9-]{0,63}$ (outro valor: saída 2).
 Saída: 0 ok | 1 recusado (motivo no stdout) | 2 uso inválido.
 """
 import hashlib
@@ -96,6 +97,8 @@ def auditar(evento, slug=None, etapa=None, detalhe=None, raiz=RAIZ, **extra):
 
 
 def caminho(slug):
+    if not comum.slug_valido(slug):
+        sair(comum.msg_slug(slug), 2)
     return os.path.join(RAIZ, slug, "estado.json")
 
 
@@ -651,6 +654,8 @@ def cmd_evento(args):
 
 
 def cmd_relatorio(args):
+    if args and not comum.slug_valido(args[0]):
+        sair(comum.msg_slug(args[0]), 2)
     try:
         with open(os.path.join(RAIZ, "audit.jsonl"), encoding="utf-8") as f:
             eventos = [json.loads(linha) for linha in f if linha.strip()]
@@ -802,6 +807,8 @@ def cmd_statusline(_):
                 return
             pasta = os.path.dirname(pasta)
         slug = open(os.path.join(pasta, RAIZ, "atual"), encoding="utf-8").read().strip()
+        if not comum.slug_valido(slug):
+            return
         with open(os.path.join(pasta, RAIZ, slug, "estado.json"), encoding="utf-8") as f:
             e = json.load(f)
         if e.get("status") != "em_andamento":
