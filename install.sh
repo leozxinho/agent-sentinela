@@ -42,6 +42,19 @@ case "${1:-}" in
   *) echo "opção desconhecida: $1" >&2; exit 2 ;;
 esac
 
+# Marcador de instalação sem os hooks do plugin: só nela 'estado.py aprovar --nao-verificada' é aceito.
+MARCA_SEM_HOOKS="$HOME/.sentinela/sem-hooks"
+marcar_sem_hooks() {
+  mkdir -p "$(dirname "$MARCA_SEM_HOOKS")"
+  grep -qx "$1" "$MARCA_SEM_HOOKS" 2>/dev/null || echo "$1" >> "$MARCA_SEM_HOOKS"
+}
+desmarcar_sem_hooks() {
+  [ -f "$MARCA_SEM_HOOKS" ] || return 0
+  grep -vx "$1" "$MARCA_SEM_HOOKS" > "$MARCA_SEM_HOOKS.tmp" || true
+  mv "$MARCA_SEM_HOOKS.tmp" "$MARCA_SEM_HOOKS"
+  [ -s "$MARCA_SEM_HOOKS" ] || rm -f "$MARCA_SEM_HOOKS"
+}
+
 if [ "${1:-}" = "--uninstall" ]; then
   for skill in "$DIR"/skills/*/; do
     name="$(basename "$skill")"
@@ -56,6 +69,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     echo "removido: agente sentinela"
   fi
   remover_steering
+  desmarcar_sem_hooks install.sh
   echo "Pronto. Reinicie o Claude Code."
   exit 0
 fi
@@ -93,6 +107,7 @@ if [ -f "$DEST/agents/melhorias.md" ]; then
   echo "agente antigo 'melhorias' movido para $BK"
 fi
 
+marcar_sem_hooks install.sh
 echo
 echo "Aviso: a instalação manual NÃO inclui o hook que bloqueia acesso a banco."
 echo "Para ter o bloqueio, instale como plugin (README.md) e rode ./install.sh --uninstall."

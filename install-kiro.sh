@@ -33,6 +33,19 @@ backup() {
   if [ -e "$1" ]; then mkdir -p "$BK/$2" && cp -R "$1" "$BK/$2/" && echo "backup: $BK/$2/$(basename "$1")"; fi
 }
 
+# Marcador de instalação sem os hooks do plugin: só nela 'estado.py aprovar --nao-verificada' é aceito.
+MARCA_SEM_HOOKS="$HOME/.sentinela/sem-hooks"
+marcar_sem_hooks() {
+  mkdir -p "$(dirname "$MARCA_SEM_HOOKS")"
+  grep -qx "$1" "$MARCA_SEM_HOOKS" 2>/dev/null || echo "$1" >> "$MARCA_SEM_HOOKS"
+}
+desmarcar_sem_hooks() {
+  [ -f "$MARCA_SEM_HOOKS" ] || return 0
+  grep -vx "$1" "$MARCA_SEM_HOOKS" > "$MARCA_SEM_HOOKS.tmp" || true
+  mv "$MARCA_SEM_HOOKS.tmp" "$MARCA_SEM_HOOKS"
+  [ -s "$MARCA_SEM_HOOKS" ] || rm -f "$MARCA_SEM_HOOKS"
+}
+
 if [ "$ACAO" = uninstall ]; then
   for skill in "$DIR"/skills/*/; do
     name="$(basename "$skill")"
@@ -45,6 +58,7 @@ if [ "$ACAO" = uninstall ]; then
   if [ -f "$DEST/steering/sentinela.md" ]; then
     backup "$DEST/steering/sentinela.md" steering && rm -f "$DEST/steering/sentinela.md" && echo "removido: steering sentinela"
   fi
+  desmarcar_sem_hooks install-kiro.sh
   exit 0
 fi
 
@@ -145,6 +159,9 @@ caminho = os.path.join(dest, "agents", "sentinela.json")
 json.dump(agente, open(caminho, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
 print(f"agente: {caminho}")
 PY
+
+# o atalho /sentinela do Kiro roda na conversa atual, sem os hooks do agente
+marcar_sem_hooks install-kiro.sh
 
 if command -v kiro-cli >/dev/null 2>&1; then
   kiro-cli agent validate --path "$DEST/agents/sentinela.json" || echo "Aviso: validação do kiro-cli falhou (veja acima)."

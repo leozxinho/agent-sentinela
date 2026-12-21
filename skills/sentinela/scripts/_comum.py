@@ -48,6 +48,18 @@ def chave():
     return arq.read_bytes().strip()
 
 
+def caminho_sem_hooks():
+    """Marcador gravado por install.sh / install-kiro.sh: instalação sem os hooks do plugin."""
+    return Path.home() / ".sentinela" / "sem-hooks"
+
+
+def instalacao_sem_hooks():
+    try:
+        return bool(caminho_sem_hooks().read_text(encoding="utf-8").strip())
+    except OSError:
+        return False
+
+
 def chave_criada_em():
     chave()
     return caminho_chave().stat().st_mtime
@@ -195,7 +207,7 @@ def e_controle(caminho, raiz, remocao=False):
 
 
 def menciona_chave(arg, cwd=None):
-    """O argumento é o caminho da chave do HMAC (~, $HOME e caminho relativo resolvidos)."""
+    """O argumento é o caminho da chave do HMAC ou do marcador sem-hooks (~, $HOME e relativo resolvidos)."""
     arg = str(arg).strip()
     for var in ("${HOME}", "$HOME"):
         if arg.startswith(var):
@@ -208,7 +220,7 @@ def menciona_chave(arg, cwd=None):
     caminho = os.path.expanduser(arg)
     if not os.path.isabs(caminho):
         caminho = os.path.join(cwd or os.getcwd(), caminho)
-    return os.path.realpath(caminho) == os.path.realpath(caminho_chave())
+    return os.path.realpath(caminho) in (os.path.realpath(caminho_chave()), os.path.realpath(caminho_sem_hooks()))
 
 
 if __name__ == "__main__":

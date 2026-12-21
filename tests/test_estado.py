@@ -88,7 +88,7 @@ def test_init_duplicado_e_reabertura(projeto, estado):
     assert e["atual"] == 1 and e["etapas"]["1"]["status"] == "em_andamento" and "gate" not in e["etapas"]["1"]
 
 
-def test_aprovacao_nao_verificada_fica_na_trilha(projeto, estado):
+def test_aprovacao_nao_verificada_fica_na_trilha(projeto, estado, sem_hooks):
     estado("init", "f")
     estado("gate", "f", "ok")
     estado("pedir-aprovacao", "f", "x")

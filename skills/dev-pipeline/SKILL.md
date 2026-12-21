@@ -39,7 +39,7 @@ Perfil errado para o pedido (ex.: express em feature com rota nova): pare e prop
 1. **O estado é do script, não seu.** `$S/estado.py` (rode na raiz do projeto com `python3`) decide a etapa atual e recusa avanço sem gate aprovado ou sem aprovação do usuário. Não edite `estado.json` à mão. Recusa do script: cumpra o que falta; não contorne.
    - Início: `estado.py init <slug> --perfil <p>` (retomar: `estado.py status <slug>`; reabrir: `estado.py init <slug> --from N`).
    - Fim de cada etapa: rode o gate; resultado com `estado.py gate <slug> ok|falhou "<detalhe>"`. Na terceira falha o script marca BLOQUEADA: **pare** e reporte.
-   - Etapas 1, 2 e 3: `estado.py pedir-aprovacao <slug> "<o que aprovar>"`, pergunte ao usuário e **espere a resposta**. Depois `estado.py aprovar <slug> "<resumo da resposta>"`. O script só aceita se houve resposta do usuário depois do pedido (registrada por hook). Sem os hooks (instalação manual ou atalho `/sentinela` do Kiro), use `--nao-verificada` **só depois da resposta real do usuário**; isso fica marcado na trilha e deve aparecer no relatório final. Pedido de mudança: ajuste, rode o gate e peça de novo.
+   - Etapas 1, 2 e 3: `estado.py pedir-aprovacao <slug> "<o que aprovar>"`, pergunte ao usuário e **espere a resposta**. Depois `estado.py aprovar <slug> "<resumo da resposta>"`. O script só aceita se houve resposta do usuário depois do pedido (registrada por hook). Sem os hooks (instalação manual ou atalho `/sentinela` do Kiro), use `--nao-verificada` **só depois da resposta real do usuário**; o script só aceita a opção quando o instalador marcou a instalação sem hooks e `.sentinela/turno-usuario` não existe. Fica marcado na trilha, na linha de status e no relatório final. Pedido de mudança: ajuste, rode o gate e peça de novo.
    - Avanço: `estado.py avancar <slug>`. Etapa 3 sem HTTP: `estado.py pular <slug> 3 "<motivo>"`.
    - **Volta controlada**: quando a causa raiz de uma falha está numa etapa anterior (teste da Etapa 6 falha por erro de implementação; a implementação mostra que a modelagem está errada), `estado.py voltar <slug> 5|4 "<causa raiz>"`. No máximo 3 voltas por feature; a quarta bloqueia. Não "conserte" mudando testes ou portas para caber.
    - Linha de status (Claude Code): `estado.py statusline` mostra a feature e a etapa (configuração no README).
@@ -116,6 +116,7 @@ Arquivos criados/alterados: <lista>
 Testes: <comando> -> <resultado>; cobertura dos módulos novos: <x% ou não medida>
 Gates: <lista com resultado>
 Revisões independentes: <etapa: veredito, rodadas, pendências>
+Aprovações NÃO verificadas: <etapas, da linha ATENÇÃO de estado.py relatorio <slug>, ou nenhuma>
 Voltas: <n>/3 (<de→para: causa>)
 Decisões registradas (ADR): <lista ou nenhuma>
 Commit sugerido (não executado): <mensagem no formato de disciplinas.md, seção Mensagem de commit>

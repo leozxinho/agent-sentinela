@@ -292,6 +292,15 @@ def cmd_aprovar(args):
     resumo = " ".join(a for a in args[1:] if a != "--nao-verificada")
     if not et.get("pedido_em"):
         sair("RECUSADO: rode pedir-aprovacao antes.")
+    if sem_hook:
+        if not comum.instalacao_sem_hooks():
+            auditar("nao_verificada_recusada", e["slug"], e["atual"], "hooks instalados")
+            sair("RECUSADO: --nao-verificada só vale em instalação sem hooks (install.sh / install-kiro.sh). Com o "
+                 "plugin, o hook registra a resposta do usuário: pergunte, espere e rode aprovar sem a opção.")
+        if os.path.exists(os.path.join(RAIZ, "turno-usuario")):
+            auditar("nao_verificada_recusada", e["slug"], e["atual"], "turno-usuario existe")
+            sair("RECUSADO: --nao-verificada não vale aqui: o hook já registra as respostas do usuário "
+                 "(.sentinela/turno-usuario existe). Pergunte, espere e rode aprovar sem a opção.")
     if not sem_hook and ultimo_turno() <= et["pedido_em"]:
         sair("RECUSADO: não há resposta do usuário depois do pedido. Pergunte e espere a resposta.")
     motivo = revisao_valida(e)
@@ -490,6 +499,10 @@ def cmd_relatorio(args):
         print("  gates reprovados por etapa: " + (", ".join(f"{k}: {v}" for k, v in sorted(falhas.items())) or "nenhum"))
         print(f"  aprovações: {conta.get('aprovada_pelo_usuario', 0)} verificadas, "
               f"{conta.get('aprovacao_nao_verificada', 0)} não verificadas")
+        nao_verif = [str(e.get("etapa")) for e in ev if e["evento"] == "aprovacao_nao_verificada"]
+        if nao_verif:
+            print(f"  ATENÇÃO: aprovação NÃO verificada (sem hook, a resposta do usuário não foi registrada) na "
+                  f"etapa {', '.join(nao_verif)}: confirme com o usuário antes de dar a feature por aceita.")
         print(f"  escritas bloqueadas: {conta.get('escrita_bloqueada', 0)} · reaberturas: {conta.get('reaberta', 0)}")
     if not filtro:
         banco = sum(1 for e in soltos if e["evento"] == "banco_bloqueado")
@@ -566,10 +579,13 @@ def cmd_statusline(_):
         pos = etapas.index(e["atual"]) + 1
         et = etapa_atual(e)
         extra = ""
+        nao_verif = [n for n in etapas if e["etapas"][str(n)].get("verificada") is False]
+        if nao_verif:
+            extra += f" · ⚠ aprovação NÃO VERIFICADA (etapa {', '.join(map(str, nao_verif))})"
         if et.get("pedido_em") and not et.get("aprovado_em"):
-            extra = " · aguardando sua aprovação"
+            extra += " · aguardando sua aprovação"
         elif (et.get("revisao") or {}).get("veredito") in ("pronto", "pendencias"):
-            extra = " · revisado (congelado)"
+            extra += " · revisado (congelado)"
         print(f"sentinela ▶ {slug} {pos}/{len(etapas)} {ETAPAS[e['atual']]}{extra}")
     except Exception:
         return

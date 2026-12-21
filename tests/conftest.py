@@ -90,3 +90,13 @@ def sem_jq_path(tmp_path):
         if alvo:
             (bin_ / prog).symlink_to(alvo)
     return str(bin_)
+
+
+@pytest.fixture
+def sem_hooks():
+    """Marcador de instalação sem hooks (~/.sentinela/sem-hooks), como o install.sh grava."""
+    marca = Path(os.environ["HOME"]) / ".sentinela" / "sem-hooks"
+    marca.parent.mkdir(parents=True, exist_ok=True)
+    marca.write_text("install.sh\n")
+    yield marca
+    marca.unlink(missing_ok=True)

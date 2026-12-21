@@ -186,7 +186,8 @@ def controle(ti, cwd):
     except ValueError:
         palavras = [cmd]
     if any(comum.menciona_chave(p, cwd) for p in palavras):
-        return None, "a chave do HMAC do sentinela (~/.sentinela/chave) não pode ser lida nem alterada pelo agente"
+        return None, ("a chave do HMAC e o marcador de instalação do sentinela (~/.sentinela/) não podem ser lidos "
+                      "nem alterados pelo agente")
     projeto = achar_projeto(cwd)
     if not projeto:
         return None, None
