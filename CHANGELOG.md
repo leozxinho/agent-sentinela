@@ -1,5 +1,11 @@
 # Changelog
 
+## Não lançado
+
+- **`check-deps.py` lê imports com `ast`**: import tardio numa função não reprova quando o mesmo arquivo confere o pacote com `try/except ImportError` em outro ponto; `httpx` conta como usado com o `TestClient` do FastAPI/Starlette. Corrige: pacotes começando com `http` (`httpx`, `httpcore`, `httplib2`) eram ignorados no `requirements.txt`.
+- **`codekb.py metricas`**: arquivo citado pelo caminho ou pelo nome (subprocess, importlib, hooks, CI) conta como uso e, em teste, como testado; antes, scripts rodados assim saíam como órfãos e sem teste.
+- **CI roda o sentinela no próprio repositório** (`check-deps.py`, `codekb.py regras` e `metricas`); cada alarme falso achado vira teste de regressão.
+
 ## 2.9.1
 
 - **Menu `/` só com `/sentinela:sentinela`**: as outras skills ganharam `user-invocable: false`; o agente e o modelo continuam carregando cada uma, e o pedido em texto também funciona.

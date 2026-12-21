@@ -192,10 +192,42 @@ def ciclos(modulos, arestas):
 
 
 ENTRADA = re.compile(r"(^|/)(main|app|server|index|manage|wsgi|asgi|cli|__main__)\.(py|ts|js|go)$")
+# Nomes comuns demais para servir de evidência de uso quando citados só pelo nome do arquivo.
+NOME_GENERICO = {"__init__", "index", "main", "app", "server", "utils", "util", "config", "settings", "types",
+                 "models", "constants", "helpers", "common", "base", "conftest", "setup"}
 
 
-def sinais(fontes, raizes, modulos, arestas):
-    """Métricas de acoplamento, ciclos, módulos órfãos e módulos sem teste."""
+def referencias_por_caminho(fontes, raizes, todos):
+    """Quem cita um arquivo de módulo pelo caminho ou pelo nome, sem import: scripts chamados por subprocess,
+    importlib, hooks, CI ou configuração. Retorna {módulo: (citado fora dele, citado por teste)}."""
+    por_nome, por_caminho = defaultdict(set), {}
+    for f in fontes:
+        if (m := modulo_de(f, raizes)) and not TESTE.search(f):
+            por_caminho[f.replace(os.sep, "/")] = m
+            por_nome[Path(f).name].add(m)
+    contagem = Counter(Path(f).name for f in todos)
+    unicos = {n: next(iter(ms)) for n, ms in por_nome.items()
+              if len(ms) == 1 and contagem[n] == 1 and Path(n).stem.lower() not in NOME_GENERICO}
+    if not unicos and not por_caminho:
+        return {}
+    alvo = {**unicos, **por_caminho}
+    rx = re.compile(r"(?<![\w.-])(" + "|".join(re.escape(a) for a in sorted(alvo, key=len, reverse=True))
+                    + r")(?![\w-])")
+    out = defaultdict(lambda: [False, False])
+    for f in todos:
+        origem, teste = modulo_de(f, raizes), bool(TESTE.search(f))
+        for achado in set(rx.findall(ler(f))):
+            m = alvo[achado]
+            if teste:
+                out[m][1] = True
+            elif m != origem:
+                out[m][0] = True
+    return out
+
+
+def sinais(fontes, raizes, modulos, arestas, todos=None):
+    """Métricas de acoplamento, ciclos, módulos órfãos e módulos sem teste. Com `todos` (todos os arquivos do
+    repositório), citar um arquivo do módulo pelo caminho ou pelo nome também conta como uso e como teste."""
     ca, ce = Counter(b for _, b in arestas), Counter(a for a, _ in arestas)
     metr = {m: {"ca": ca[m], "ce": ce[m], "i": round(ce[m] / (ca[m] + ce[m]), 2) if ca[m] + ce[m] else None}
             for m in modulos}
@@ -211,7 +243,10 @@ def sinais(fontes, raizes, modulos, arestas):
             for alvo in imports(f, ler(f)):
                 if (mt := modulo_do_alvo(alvo, modulos)):
                     testados.add(mt)
-    orfaos = [m for m in modulos if ca[m] == 0 and m not in com_entrada and len(modulos) > 1]
+    refs = referencias_por_caminho(fontes, raizes, todos) if todos else {}
+    testados |= {m for m, (_, t) in refs.items() if t}
+    orfaos = [m for m in modulos if ca[m] == 0 and m not in com_entrada and not (m in refs and refs[m][0])
+              and len(modulos) > 1]
     sem_teste = [m for m in modulos if m not in testados]
     return {"metricas": metr, "ciclos": ciclos(modulos, arestas), "orfaos": orfaos, "sem_teste": sem_teste}
 
@@ -303,7 +338,7 @@ def gerar():
             "commit": commit, "raizes": raizes, "modulos": modulos, "arestas": [list(a) for a in arestas],
             "arquivos": len(todos)}
     (BASE / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    sn = sinais(fontes, raizes, modulos, arestas)
+    sn = sinais(fontes, raizes, modulos, arestas, todos)
     with open(BASE / "historico.jsonl", "a", encoding="utf-8") as h:
         h.write(json.dumps({"data": meta["gerado_em"], "commit": commit, "modulos": len(modulos),
                             "arestas": len(arestas), "ciclos": sn["ciclos"], "orfaos": sn["orfaos"],
@@ -521,7 +556,8 @@ def propor_regras(gravar):
 
 
 def cmd_metricas():
-    fontes = [f for f in arquivos() if Path(f).suffix in CODIGO]
+    todos = arquivos()
+    fontes = [f for f in todos if Path(f).suffix in CODIGO]
     try:
         meta = json.loads((BASE / "meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -529,13 +565,14 @@ def cmd_metricas():
     raizes = meta.get("raizes") or raiz_de_codigo(fontes)
     evid = {}
     modulos, arestas = grafo(fontes, raizes, evid)
-    sn = sinais(fontes, raizes, modulos, arestas)
+    sn = sinais(fontes, raizes, modulos, arestas, todos)
     print("\n".join(tabela_sinais(sn)))
     imprimir_ciclos(sn["ciclos"], evid)
     if sn["orfaos"]:
-        print(f"Órfãos (ninguém importa e não são ponto de entrada; possível código morto): {', '.join(sn['orfaos'])}")
+        print("Órfãos (ninguém importa nem cita pelo caminho e não são ponto de entrada; possível código morto): "
+              + ", ".join(sn["orfaos"]))
     if sn["sem_teste"]:
-        print(f"Sem teste (nenhum teste importa o módulo): {', '.join(sn['sem_teste'])}")
+        print(f"Sem teste (nenhum teste importa o módulo nem cita seus arquivos): {', '.join(sn['sem_teste'])}")
     try:
         ultima = json.loads((BASE / "historico.jsonl").read_text(encoding="utf-8").splitlines()[-1])
     except (OSError, ValueError, IndexError):

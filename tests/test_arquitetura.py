@@ -71,6 +71,27 @@ def test_metricas_orfaos_sem_teste_e_historico(tmp_path):
     assert len((tmp_path / ".sentinela" / "codekb" / "historico.jsonl").read_text().splitlines()) == 1
 
 
+def test_metricas_script_chamado_pelo_caminho_nao_e_orfao_nem_sem_teste(tmp_path):
+    """Falso positivo achado no próprio repositório: scripts rodados por subprocess/importlib nos testes e
+    citados pelo caminho na configuração não são órfãos nem sem teste."""
+    repo_git(tmp_path, {
+        "ferramentas/scripts/limpar.py": "print('ok')\n",
+        "ferramentas/scripts/__init__.py": "",
+        "servico/api.py": "x = 1\n",
+        "servico/outro.py": "from servico import api\n",
+        "hooks/hooks.json": '{"cmd": "python3 ${ROOT}/ferramentas/scripts/limpar.py"}\n',
+        "tests/test_limpar.py": "import subprocess\nsubprocess.run(['python3', SCRIPTS / 'limpar.py'])\n",
+    })
+    r = rodar("codekb.py", "metricas", cwd=tmp_path)
+    orfaos = r.stdout.split("Órfãos")[1].splitlines()[0] if "Órfãos" in r.stdout else ""
+    sem = r.stdout.split("Sem teste")[1].splitlines()[0] if "Sem teste" in r.stdout else ""
+    assert "ferramentas" not in orfaos and "ferramentas" not in sem, r.stdout
+    assert "servico" in sem  # nenhum teste cita o serviço: continua acusado
+    (tmp_path / "hooks/hooks.json").write_text("{}\n")
+    r = rodar("codekb.py", "metricas", cwd=tmp_path)
+    assert "ferramentas" in r.stdout.split("Órfãos")[1].splitlines()[0]  # citado só por teste: órfão
+
+
 def test_propor_regras(tmp_path):
     arquivos = dict(CAMADAS, **{"app/domain/camera.py": "from app.api import rotas\nclass Camera: ...\n",
                                 "app/application/casos.py": "from app.domain import camera\nfrom app.infra import db\n",
@@ -297,6 +318,23 @@ def test_deps_js(tmp_path):
     assert "'lodash' declarado e não usado" in r.stdout and "'left-pad' declarado" in r.stdout
     for ok in ("'express'", "'pm2'", "'eslint'", "@types/express", "client-s3", "'path'", "'fs'"):
         assert ok not in r.stdout, ok
+
+
+def test_deps_import_tardio_protegido_e_implicito(tmp_path):
+    """Falsos positivos achados no próprio repositório: import tardio numa função de um pacote que o arquivo
+    confere com try/except ImportError em outro ponto (check-workflows.py) e httpx exigido pelo TestClient."""
+    (tmp_path / "requirements.txt").write_text("fastapi\nhttpx\nhttps://exemplo.com/pacote.whl\n")
+    (tmp_path / "ferramenta.py").write_text(
+        "def carregar(c):\n    import yaml\n    return yaml.safe_load(c)\n\n\ndef main():\n    try:\n"
+        "        import yaml  # noqa: F401\n    except ImportError:\n        return 2\n"
+        "    import boto3\n    return carregar('x')\n")
+    (tmp_path / "test_api.py").write_text("from fastapi.testclient import TestClient\n")
+    r = rodar("check-deps.py", cwd=tmp_path)
+    assert "Declaradas: 2 " in r.stdout, r.stdout  # httpx é lido; a URL não vira pacote
+    assert "'yaml'" not in r.stdout and "'httpx'" not in r.stdout, r.stdout
+    assert "ferramenta.py:11: importa 'boto3'" in r.stdout  # o try do yaml não protege outros pacotes
+    (tmp_path / "test_api.py").write_text("import fastapi\n")
+    assert "'httpx' declarado e não usado" in rodar("check-deps.py", cwd=tmp_path).stdout
 
 
 def test_deps_sem_manifesto(tmp_path):

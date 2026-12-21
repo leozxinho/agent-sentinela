@@ -47,3 +47,15 @@ jobs:
 
       - name: Testes
         run: python -m pytest -q -p no:cacheprovider tests
+
+      # O sentinela roda as próprias verificações no próprio código: alarme falso aqui vira teste de regressão.
+      - name: Sentinela no próprio repositório
+        run: |
+          S=skills/sentinela/scripts
+          python "$S/check-deps.py" .
+          python "$S/codekb.py" regras
+          python "$S/codekb.py" metricas | tee /tmp/metricas.txt
+          if grep -E '^(Órfãos|Sem teste)' /tmp/metricas.txt; then
+            echo "::error::codekb.py metricas acusou módulo órfão ou sem teste (veja acima)"
+            exit 1
+          fi

@@ -10,8 +10,12 @@ Manifestos: requirements*.txt, pyproject.toml (PEP 621, optional-dependencies, P
 (install_requires) e package.json (dependencies, devDependencies, peerDependencies, optionalDependencies).
 Uso fora do código: nomes citados em scripts do package.json, Makefile, Dockerfile, Procfile, tox.ini,
 noxfile.py, .pre-commit-config.yaml, workflows do GitHub e arquivos de configuração de ferramentas.
+Import opcional não reprova: dentro de try/except ImportError, ou de um pacote que o mesmo arquivo testa assim
+em outro ponto (import tardio numa função). Pacote exigido sem import também conta como usado (httpx pelo
+TestClient do FastAPI/Starlette).
 Saída: 0 APROVADO | 1 REPROVADO (há FALHA) | 2 nenhum manifesto.
 """
+import ast
 import json
 import os
 import re
@@ -51,6 +55,9 @@ NODE_NATIVOS = {"assert", "buffer", "child_process", "cluster", "crypto", "dgram
                 "http2", "https", "net", "os", "path", "perf_hooks", "process", "querystring", "readline", "stream",
                 "string_decoder", "timers", "tls", "tty", "url", "util", "v8", "vm", "worker_threads", "zlib",
                 "module", "async_hooks", "inspector", "diagnostics_channel", "test"}
+# Pacotes que o código usa sem importar: o módulo importado (ou qualquer submódulo dele) exige o pacote.
+PY_IMPLICITO = {"httpx": ("fastapi.testclient", "starlette.testclient")}
+ERROS_DE_IMPORT = {"ImportError", "ModuleNotFoundError", "Exception", "BaseException"}
 USO_FORA = ("Makefile", "Dockerfile", "Procfile", "tox.ini", "noxfile.py", ".pre-commit-config.yaml",
             "docker-compose.yml", "compose.yaml", "justfile")
 
@@ -75,7 +82,7 @@ def ler(f):
 
 def nome_req(linha):
     linha = linha.split("#", 1)[0].strip()
-    if not linha or linha.startswith(("-", "git+", "http")) or "://" in linha:
+    if not linha or linha.startswith(("-", "git+")) or "://" in linha:  # URL: "://"; pacote httpx: não
         return None
     m = re.match(r"([A-Za-z0-9][A-Za-z0-9._-]*)", linha)
     return m.group(1) if m else None
@@ -134,25 +141,64 @@ def locais_py(raiz):
     return nomes
 
 
+def trata_import(handler):
+    """O except captura falha de import (ImportError, ModuleNotFoundError, Exception ou except sem tipo)."""
+    tipos = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+    return any(tp is None or (isinstance(tp, ast.Name) and tp.id in ERROS_DE_IMPORT)
+               or (isinstance(tp, ast.Attribute) and tp.attr in ERROS_DE_IMPORT) for tp in tipos)
+
+
+def imports_de_arquivo(texto):
+    """[(nome de topo, módulo completo, linha, opcional)]. Opcional: dentro de um try cujo except trata falha
+    de import. Se o arquivo testa um pacote assim em algum ponto (ex.: main() confere o PyYAML antes de
+    usar), os outros imports dele no mesmo arquivo também são opcionais, como o import tardio numa função."""
+    try:
+        arvore = ast.parse(texto)
+    except (SyntaxError, ValueError):
+        return None
+    protegidos = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Try) and any(trata_import(h) for h in no.handlers):
+            for filho in no.body:
+                protegidos.update(id(x) for x in ast.walk(filho))
+    achados = []
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Import):
+            mods = [a.name for a in no.names]
+        elif isinstance(no, ast.ImportFrom) and not no.level and no.module:
+            mods = [no.module] + [f"{no.module}.{a.name}" for a in no.names]
+        else:
+            continue
+        for mod in mods:
+            achados.append((mod.split(".")[0], mod, no.lineno, id(no) in protegidos))
+    opcionais = {topo for topo, _, _, opc in achados if opc}
+    return [(topo, mod, n, opc or topo in opcionais) for topo, mod, n, opc in achados]
+
+
 def imports_py(raiz):
-    usados = {}
+    """({nome de topo obrigatório: 'arquivo:linha'}, {módulos completos importados, inclusive opcionais})."""
+    usados, modulos = {}, set()
     padrao = re.compile(r"^\s*(?:from\s+([A-Za-z_]\w*)[\w.]*\s+import|import\s+([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_][\w.]*)*))",
                         re.M)
     for f in arquivos(raiz):
         if not f.endswith(".py"):
             continue
-        linhas = ler(f).splitlines()
-        for n, texto in enumerate(linhas, 1):
-            m = padrao.match(texto)
-            if not m:
-                continue
-            anterior = next((li.strip() for li in reversed(linhas[:n - 1]) if li.strip()), "")
-            if anterior == "try:":  # import opcional (try/except ImportError): não é dependência obrigatória
-                continue
-            nomes = [m.group(1)] if m.group(1) else [x.strip().split(".")[0] for x in m.group(2).split(",")]
-            for nome in nomes:
-                usados.setdefault(nome, f"{os.path.relpath(f, raiz)}:{n}")
-    return usados
+        rel = os.path.relpath(f, raiz)
+        texto = ler(f)
+        achados = imports_de_arquivo(texto)
+        if achados is None:  # sintaxe que esta versão do Python não lê: volta ao regex
+            linhas = texto.splitlines()
+            achados = []
+            for n, li in enumerate(linhas, 1):
+                if (m := padrao.match(li)):
+                    anterior = next((x.strip() for x in reversed(linhas[:n - 1]) if x.strip()), "")
+                    nomes = [m.group(1)] if m.group(1) else [x.strip().split(".")[0] for x in m.group(2).split(",")]
+                    achados += [(nome, nome, n, anterior == "try:") for nome in nomes]
+        for topo, mod, n, opcional in sorted(achados, key=lambda a: a[2]):
+            modulos.add(mod)
+            if not opcional:
+                usados.setdefault(topo, f"{rel}:{n}")
+    return usados, modulos
 
 
 def imports_js(raiz):
@@ -209,7 +255,7 @@ def main():
     if py:
         stdlib = set(getattr(sys, "stdlib_module_names", ())) | {"__future__"}
         locais = locais_py(raiz)
-        usados = imports_py(raiz)
+        usados, modulos = imports_py(raiz)
         por_import = {}
         for dist in py:
             imp = PY_IMPORT.get(dist, dist.replace("-", "_"))
@@ -221,7 +267,9 @@ def main():
         usados_min = {u.lower() for u in usados}
         for dist, arq in sorted(py.items()):
             imp = PY_IMPORT.get(dist, dist.replace("-", "_")).lower()
-            if imp in usados_min or dist in PY_FERRAMENTA or dist.startswith(("types-", "pytest-")) \
+            implicito = any(m == alvo or m.startswith(alvo + ".") for alvo in PY_IMPLICITO.get(dist, ())
+                            for m in modulos)
+            if imp in usados_min or implicito or dist in PY_FERRAMENTA or dist.startswith(("types-", "pytest-")) \
                     or re.search(rf"(?<![\w-]){re.escape(dist)}(?![\w-])", fora.replace("_", "-")):
                 continue
             avisos.append(f"{arq}: '{dist}' declarado e não usado (nenhum import, script ou configuração cita)")
