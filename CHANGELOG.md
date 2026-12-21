@@ -4,6 +4,7 @@
 
 - **`check-deps.py` lê imports com `ast`**: import tardio numa função não reprova quando o mesmo arquivo confere o pacote com `try/except ImportError` em outro ponto; `httpx` conta como usado com o `TestClient` do FastAPI/Starlette. Corrige: pacotes começando com `http` (`httpx`, `httpcore`, `httplib2`) eram ignorados no `requirements.txt`.
 - **`codekb.py metricas`**: arquivo citado pelo caminho ou pelo nome (subprocess, importlib, hooks, CI) conta como uso e, em teste, como testado; antes, scripts rodados assim saíam como órfãos e sem teste.
+- **`check-deps.py` em monorepo**: cada arquivo é conferido contra os manifestos da própria pasta e das de cima (a raiz do workspace vale para todos; o pacote irmão, não; `requirements/` vale para a pasta de cima, e qualquer `.txt` dentro dela conta como manifesto). Antes, o manifesto de um pacote satisfazia o import de outro. Arquivos sem manifesto acima aparecem em "Não conferidos".
 - **CI roda o sentinela no próprio repositório** (`check-deps.py`, `codekb.py regras` e `metricas`); cada alarme falso achado vira teste de regressão.
 
 ## 2.9.1

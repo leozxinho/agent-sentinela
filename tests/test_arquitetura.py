@@ -337,6 +337,37 @@ def test_deps_import_tardio_protegido_e_implicito(tmp_path):
     assert "'httpx' declarado e não usado" in rodar("check-deps.py", cwd=tmp_path).stdout
 
 
+def test_deps_monorepo_cada_pacote_no_seu_manifesto(tmp_path):
+    """O manifesto de um pacote irmão não satisfaz o import de outro; a raiz do workspace vale para todos."""
+    arqs = {
+        "pyproject.toml": '[project]\nname = "raiz"\n[project.optional-dependencies]\ndev = ["pytest"]\n',
+        "servicos/a/requirements.txt": "requests\n",
+        "servicos/a/app.py": "import requests\nimport redis\n",
+        "servicos/a/test_app.py": "import pytest\n",
+        "servicos/b/requirements/base.txt": "redis\nboto3\n",
+        "servicos/b/worker.py": "import redis\n",
+        "web/package.json": json.dumps({"dependencies": {"react": "18"}}),
+        "web/src/App.jsx": "import React from 'react'\nimport axios from 'axios'\n",
+        "admin/package.json": json.dumps({"dependencies": {"axios": "1"}}),
+        "admin/main.js": "import axios from 'axios'\n",
+        "scripts/solto.py": "import numpy\n",
+    }
+    for rel, conteudo in arqs.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(conteudo)
+    r = rodar("check-deps.py", cwd=tmp_path)
+    assert r.returncode == 1, r.stdout
+    assert "servicos/a/app.py:2: importa 'redis', que não está declarado em servicos/a/requirements.txt" in r.stdout
+    assert "web/src/App.jsx:2: importa 'axios', que não está em web/package.json" in r.stdout
+    assert "worker.py" not in r.stdout and "admin/main.js" not in r.stdout and "'pytest'" not in r.stdout
+    assert "servicos/b/requirements/base.txt: 'boto3' declarado e não usado" in r.stdout
+    assert "scripts/solto.py:1: importa 'numpy', que não está declarado em pyproject.toml" in r.stdout  # a raiz vale
+    (tmp_path / "pyproject.toml").unlink()
+    (tmp_path / "servicos/a/test_app.py").unlink()
+    r = rodar("check-deps.py", cwd=tmp_path)
+    assert "numpy" not in r.stdout and "Não conferidos" in r.stdout and "scripts/solto.py" in r.stdout, r.stdout
+
+
 def test_deps_sem_manifesto(tmp_path):
     assert rodar("check-deps.py", cwd=tmp_path).returncode == 2
 
