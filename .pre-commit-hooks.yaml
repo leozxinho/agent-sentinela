@@ -1,7 +1,7 @@
 # Hooks do sentinela para o pre-commit (https://pre-commit.com). Rodam sem IA e sem rede.
 # No projeto, em .pre-commit-config.yaml:
 #   - repo: https://github.com/leozxinho/agent-sentinela
-#     rev: v2.13.0
+#     rev: v2.13.1
 #     hooks:
 #       - id: sentinela-segredos
 #       - id: sentinela-varrer

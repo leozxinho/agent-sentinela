@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 2.13.1
 
 - **Bloqueio de banco em código de várias linhas (`block-db.sh`)**: passavam pelo hook o driver seguido da aspa que fecha o código (`python3 -c 'import psycopg2'`), o driver no meio da lista (`import os, redis`), o `-c`/`-e` com o código em várias linhas, o heredoc (`python3 - <<'EOF'`, `cat <<EOF | python3`) e a here-string. Só conta o corpo que o interpretador executa: escrever um arquivo que usa o driver (`cat > repo.py <<EOF`) continua liberado. Os contornos e os vizinhos legítimos viraram casos em `tests/test_block_db.py`.
 
