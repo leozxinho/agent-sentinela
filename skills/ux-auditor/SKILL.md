@@ -1,5 +1,6 @@
 ---
 name: ux-auditor
+user-invocable: false
 description: Audita a experiência de uso pelo código da interface - heurísticas de usabilidade, estados de tela (carregando, vazio, erro, sucesso), formulários e mensagens, ações destrutivas, consistência visual (tokens, componentes do design system), responsividade, microcopy e fluxos longos - com evidência em arquivo:linha. Use antes de releases de interface, ao revisar telas novas ou quando houver reclamação de uso confuso.
 argument-hint: "[caminho, tela ou fluxo opcional]"
 ---

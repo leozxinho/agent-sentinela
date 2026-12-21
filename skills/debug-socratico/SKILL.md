@@ -1,5 +1,6 @@
 ---
 name: debug-socratico
+user-invocable: false
 description: Investiga bugs, stack traces, comportamento inesperado e testes quebrados guiando o raciocínio da pessoa antes de entregar o patch - lê o erro e os arquivos, resume esperado vs. real, pede uma hipótese e aponta o que observar primeiro; depois da causa raiz, propõe a menor correção segura e um teste que reproduz o bug (só mocks e fakes, nunca banco). Use quando houver erro em execução, stack trace ou teste falhando numa conversa de pair programming.
 argument-hint: "[erro, stack trace, teste ou caminho]"
 ---

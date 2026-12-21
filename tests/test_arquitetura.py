@@ -2,6 +2,7 @@
 sem custo do fixture."""
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 
@@ -310,6 +311,9 @@ def copia_para_release(tmp_path):
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text((REPO / rel).read_text())
     (tmp_path / "release.sh").chmod(0o755)
+    # O CHANGELOG real pode já ter "## Não lançado"; o teste parte de um CHANGELOG sem essa seção.
+    ch = tmp_path / "CHANGELOG.md"
+    ch.write_text(re.sub(r"^## Não lançado\n.*?(?=^## \d)", "", ch.read_text(), count=1, flags=re.M | re.S))
     return json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())["version"]
 
 

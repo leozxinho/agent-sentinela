@@ -1,5 +1,6 @@
 ---
 name: clean-arch
+user-invocable: false
 description: Analisa a arquitetura do projeto segundo Clean Architecture, desenha o diagrama atual e o ideal em Mermaid, aponta violações e, com --fix, refatora e simplifica o código.
 argument-hint: "[caminho opcional] [--fix]"
 ---

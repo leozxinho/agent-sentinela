@@ -1,5 +1,9 @@
 # Changelog
 
+## Não lançado
+
+- **Menu `/` só com `/sentinela:sentinela`**: as outras skills ganharam `user-invocable: false`; o agente e o modelo continuam carregando cada uma, e o pedido em texto também funciona.
+
 ## 2.9.0
 
 - **Ciclos entre módulos reprovam sempre**: `codekb.py regras` acusa ciclo (A depende de B, que depende de A) com o arquivo de cada lado, mesmo sem `arquitetura.yml`; sem o arquivo e sem ciclo, sai com 0 (o hook de pre-commit não trava projetos sem regras).

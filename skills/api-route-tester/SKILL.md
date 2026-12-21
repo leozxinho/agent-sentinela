@@ -1,5 +1,6 @@
 ---
 name: api-route-tester
+user-invocable: false
 description: Mapeia e testa endpoints REST com mocks e dados controlados (status codes, payloads, parâmetros, autenticação JWT, autorização, recursos inexistentes, timeouts e falhas de dependências como banco, Redis, MQTT e APIs externas), sem depender de infraestrutura real.
 argument-hint: "[rota, prefixo ou módulo opcional] [--write para criar os testes]"
 ---

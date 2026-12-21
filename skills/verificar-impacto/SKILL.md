@@ -1,5 +1,6 @@
 ---
 name: verificar-impacto
+user-invocable: false
 description: Verifica o impacto de uma mudança antes de encerrá-la - o que mudou (changed-files), quem depende de cada símbolo alterado (rg, subindo até handlers e clientes) e se o contrato OpenAPI quebra (check-openapi-diff com consumidores) - e comunica os riscos em tom de dupla, só com evidência. Use quando a tarefa alterar função compartilhada, handler, rota, payload, código HTTP ou contrato de API.
 argument-hint: "[base opcional] [--rota \"MÉTODO /path\"]"
 ---

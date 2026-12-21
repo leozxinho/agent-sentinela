@@ -1,5 +1,6 @@
 ---
 name: architecture-auditor
+user-invocable: false
 description: Avalia organização de módulos, separação de responsabilidades, acoplamento, dependências circulares, violações de camadas, consistência de padrões e se a arquitetura é proporcional à complexidade real do projeto. Diagnóstico amplo; para o mapa detalhado em Clean Architecture use a skill clean-arch.
 argument-hint: "[caminho ou módulo opcional]"
 ---

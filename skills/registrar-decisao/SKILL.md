@@ -1,5 +1,6 @@
 ---
 name: registrar-decisao
+user-invocable: false
 description: Registra decisões de arquitetura como ADR (Architecture Decision Record) - contexto, decisão, consequências, alternativas e como verificar - com numeração e índice feitos por script (adr.py). Use quando o usuário escolher uma proposta de arquitetura do relatório do sentinela, quando o --dev tomar uma decisão difícil de reverter (contrato, banco, framework, quebra de contrato aceita, padrão de integração) ou quando pedirem para documentar uma decisão.
 argument-hint: "<decisão em uma frase> [--substitui N]"
 ---

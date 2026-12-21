@@ -1,5 +1,6 @@
 ---
 name: performance-auditor
+user-invocable: false
 description: Identifica problemas de desempenho com evidência - N+1 queries, SQL ineficiente, falta de índices e paginação, operações bloqueantes, uso incorreto de async/await, gargalos de CPU, vazamento de recursos e memória e limites de escalabilidade. Não recomenda otimização sem problema ou risco concreto.
 argument-hint: "[caminho, rota ou fluxo opcional]"
 ---

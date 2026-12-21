@@ -1,5 +1,6 @@
 ---
 name: caderno-evolucao
+user-invocable: false
 description: Registra o progresso técnico da dupla em ~/.mentor-agent/learning-log.md - o que destravou, armadilha evitada e um mini-desafio de 15 a 30 minutos no repositório atual - baseado só no que aconteceu (sessão, git log, trilha e relatórios do sentinela). Use no fim do dia, ao fechar uma tarefa difícil ou quando a pessoa pedir retrospectiva, resumo do dia ou evolução.
 argument-hint: "[período opcional, ex.: hoje, semana]"
 ---

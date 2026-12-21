@@ -1,5 +1,6 @@
 ---
 name: project-orchestrator
+user-invocable: false
 description: Inspeciona o repositório (manifestos, Dockerfile, árvore de pastas), identifica stack, domínio e assinaturas (visão computacional, camadas Clean Architecture, API HTTP, site público) e decide quais skills carregar para a tarefa. Use no início de qualquer tarefa de desenvolvimento ou auditoria para rotear as skills certas sem carregar as desnecessárias.
 argument-hint: "[descrição da tarefa]"
 ---

@@ -1,5 +1,6 @@
 ---
 name: requisitos-nfr
+user-invocable: false
 description: Requisitos não funcionais com metas medíveis - desempenho, disponibilidade, escala, confiabilidade, segurança, observabilidade, custo e conformidade - escritos como RNF com número (p95 < 300 ms, 99,9% em 30 dias, 200 rps), indicadores e objetivos de serviço (SLI/SLO), orçamento de erro e forma de verificar. Use no diagnóstico e no spec do --dev, no perfil infra, e na auditoria da área Arquiteto ou DevOps quando os requisitos de qualidade são vagos ("rápido", "escalável") ou inexistentes.
 argument-hint: "[feature ou serviço]"
 ---

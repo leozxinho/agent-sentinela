@@ -1,5 +1,6 @@
 ---
 name: token-efficiency
+user-invocable: false
 description: Audita e reduz o consumo de tokens de prompts, skills, agentes, CLAUDE.md e sessões (contexto, chamadas de ferramentas, execução e saída) sem perder qualidade, segurança ou verificações. Use para otimizar prompts/skills/agentes ou analisar por que uma sessão consumiu muito.
 argument-hint: "[arquivo(s) de prompt/skill/agente, pasta ou 'sessao'] [--fix]"
 ---

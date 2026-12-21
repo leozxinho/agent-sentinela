@@ -41,6 +41,9 @@ def test_skills_com_frontmatter_valido():
         cabecalho = texto.split("---", 2)[1]
         assert re.search(rf"^name: {re.escape(pasta.name)}$", cabecalho, re.M), pasta.name
         assert re.search(r"^description: .{20,}", cabecalho, re.M), pasta.name
+        # Só o /sentinela aparece no menu "/"; as demais skills são carregadas pelo agente ou pelo modelo.
+        oculta = re.search(r"^user-invocable: false$", cabecalho, re.M)
+        assert (pasta.name == "sentinela") == (not oculta), f"{pasta.name}: user-invocable incorreto"
 
 
 

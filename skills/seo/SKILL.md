@@ -1,5 +1,6 @@
 ---
 name: seo
+user-invocable: false
 description: Auditoria completa de SEO do site (técnico, on-page, dados estruturados, performance, conteúdo e internacionalização) com relatório priorizado e, com --fix, aplica as correções no código.
 argument-hint: "[caminho ou rota opcional] [--fix] [--url https://site-em-producao]"
 ---

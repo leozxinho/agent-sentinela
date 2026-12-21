@@ -27,7 +27,6 @@ Ele faz três coisas:
 /sentinela:sentinela                         # escolhe as áreas e audita o projeto inteiro
 /sentinela:sentinela --diff main             # audita só o que mudou na branch
 /sentinela:sentinela --dev "filtro por status em GET /cameras"   # feature pelo pipeline com gates
-/sentinela:pr-review                          # revisão rápida do diff antes do PR
 ```
 
 ## Modos
@@ -39,7 +38,7 @@ Ele faz três coisas:
 | `/sentinela:sentinela --fix` | Auditoria e correção dos achados CRITICAL/HIGH confirmados, com teste antes |
 | `/sentinela:sentinela --dev <feature> [--perfil=feature\|express\|bugfix\|refactor\|security-patch\|infra\|migracao]` | Pipeline: diagnóstico → grill-me (casos de canto e metas medíveis) → contrato OpenAPI + modelo de ameaças → domínio/portas + testes vermelhos → implementação → testes verdes, rastreabilidade e gates. Contrato e modelagem passam por revisão independente e ficam congelados depois dela. O avanço entre etapas é decidido por `estado.py`, não pelo modelo |
 
-Na instalação manual (`install.sh`), o comando é `/sentinela`. O agente também pode ser chamado em texto: "use o sentinela para auditar o projeto".
+Só `/sentinela:sentinela` aparece no menu `/`: as demais skills têm `user-invocable: false` e são carregadas pelo agente ou pedidas em texto ("revise o diff antes do PR" carrega `pr-review`). Na instalação manual (`install.sh`), o comando é `/sentinela`. O agente também pode ser chamado em texto: "use o sentinela para auditar o projeto".
 
 ## Áreas (papéis)
 
