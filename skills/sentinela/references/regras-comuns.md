@@ -46,7 +46,7 @@ Leia o arquivo, se existir, antes de reportar. Formato:
 - Não crie nem edite o `ignore.yml` sozinho; sugira a entrada para o usuário quando ele disser que um achado é aceito.
 
 ## Histórico: `.sentinela/auditorias/`
-Ao fim de cada auditoria, salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md`, começando por:
+Ao fim de cada auditoria, o relatório é gerado pelo `relatorio.py montar` (nunca escrito à mão) em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md`, começando por:
 ```yaml
 ---
 data: 2026-11-12T10:40
@@ -60,8 +60,7 @@ achados: {critical: 0, high: 2, medium: 5, low: 3, aceitos: 1, descartados: 4}
 niveis: {arquitetura: 2, engenharia: 3, codigo: 5}
 ---
 ```
-Junto, grave `.sentinela/auditorias/AAAA-MM-DD-HHMM.achados.json`: lista de `{"id", "sev", "nivel", "arquivo", "linha", "mensagem"}` (`nivel`: arquitetura, engenharia ou codigo) com os achados confirmados (id do catálogo; achado fora do catálogo usa `<área>-extra`). Serve para `sarif.py` (code scanning) e para a evolução por verificação. Nunca coloque valor de segredo na mensagem.
-Antes de salvar, leia só o cabeçalho (até o segundo `---`) do relatório anterior **do mesmo modo** e mostre a evolução no resumo executivo: `Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`. Sem relatório anterior: "primeira auditoria". Não compare diff com completo. Áreas escolhidas diferentes: compare só as notas das áreas em comum e diga que a nota geral não é comparável. Com o `.achados.json` anterior, liste também os ids **resolvidos** (sumiram) e **recorrentes** (aparecem de novo), no máximo 5 de cada.
+O mesmo comando grava `.sentinela/auditorias/AAAA-MM-DD-HHMM.achados.json` (lista de `{"id", "sev", "nivel", "arquivo", "linha", "mensagem"}` com os achados confirmados, entrada do `sarif.py`) e calcula a evolução contra o relatório anterior do mesmo modo (`Nota 6.5 → 7.5 (+1.0) · HIGH 4 → 2`, ids resolvidos e recorrentes; áreas diferentes: só as notas em comum). Id de achado: o do catálogo; fora do catálogo, `<área>-extra`. Nunca coloque valor de segredo na mensagem.
 
 ## Memória: organização, time e projeto
 Regras aprendidas com o usuário, lidas no início de toda execução (Etapa 0 da auditoria, Etapa 1 do `--dev`) com `python3 $S/memoria.py ler`:
@@ -87,6 +86,7 @@ Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer s
 - `check-openapi-diff.py <contrato> [base] [--base-arquivo arq] [--json]`: quebra de contrato contra a base (merge-base, via git worktree) ou contra outro arquivo. Usa o `oasdiff` se instalado; senão, comparação interna. Lê `api-consumers.yaml` (lista de `rota` + `consumidores`) para dizer quem quebra. `--rota "<MÉTODO /path>"` filtra por rota. Saída 0 sem quebra, 1 quebra, 2 erro.
 - `memoria.py ler|adicionar|onde`: memória em três níveis (organização, time, projeto).
 - `codekb.py gerar|status|grafo|regras|metricas|propor-regras`: base de conhecimento do repositório (`.sentinela/codekb/`) e deriva arquitetural entre execuções; `regras` reprova ciclo entre módulos sempre e, com `.sentinela/arquitetura.yml`, dependência proibida (0 aprovado, 1 violação ou ciclo, 2 arquivo inválido); `metricas` mostra acoplamento (Ca, Ce, instabilidade), órfãos e módulos sem teste com o histórico; `propor-regras` escreve o rascunho do `arquitetura.yml` (gravar só com o "sim" do usuário).
+- `relatorio.py schema | validar <json> | montar <json>`: gera o relatório da auditoria a partir de `.sentinela/auditoria.json` (schema: `relatorio.py schema`). Calcula nota geral, contagens, "fora das áreas", evolução e o `.achados.json`; registra o evento `auditoria` na trilha. JSON inválido: lista os problemas e não grava nada. 0 ok, 1 problemas, 2 uso inválido.
 - `guardiao.py verificar <relatorio.md> [--papeis ids]`: confere o relatório da auditoria (seções, nota geral, etapas das áreas citadas, linha 'fora das áreas', evidência em cada achado). No Claude Code também roda por hook: bloqueia skill fora das áreas escolhidas, confere o relatório salvo e não deixa o agente encerrar sem relatório completo. Desligar: `SENTINELA_GUARDIAO=0`. 0 ok, 1 problemas, 2 uso inválido.
 - `check-deps.py [pasta]`: dependências importadas e não declaradas (FALHA) e declaradas e não usadas (AVISO), Python e JS, sem rede.
 - `check-ameacas.py <pasta da feature>`: gate do `ameacas.md` (diagrama com fronteira, STRIDE válido, risco alto com mitigação ligada a R/CA do spec ou aceite).

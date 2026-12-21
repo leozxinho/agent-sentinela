@@ -1,5 +1,10 @@
 # Changelog
 
+## Não lançado
+
+- **Relatório gerado a partir de dados (`relatorio.py`)**: o agente grava `.sentinela/auditoria.json` e `relatorio.py montar` valida e escreve o markdown. Nota geral (peso 2 em Arquitetura, Simplicidade, Testes e Observabilidade; CRITICAL limita a 6), contagens por criticidade e nível, "fora das áreas escolhidas", "Corrigir já", limite de LOW, evolução contra a auditoria anterior e o `.achados.json` saem do script, da mesma fonte; antes, o modelo escrevia tudo à mão e cabeçalho e `.achados.json` podiam divergir. Etapa fora das áreas marcada como executada é recusada.
+- **`requirements-dev.txt`**: dependências de desenvolvimento do próprio sentinela (pytest, pyyaml, ruff), usadas pela CI.
+
 ## 2.10.0
 
 - **Guardião (`guardiao.py`)**: cão de guarda determinístico, sem custo de API. Hooks do plugin: `hook-skill` (PreToolUse em Skill/Read) bloqueia skill do sentinela fora das áreas escolhidas nesta execução; `hook-relatorio` (PostToolUse) confere o relatório salvo em `.sentinela/auditorias/`; `hook-fim` (SubagentStop) não deixa o agente sentinela encerrar sem relatório ou com relatório incompleto (bloqueia uma vez, depois libera e registra). `guardiao.py verificar` serve também para Kiro e CI. Fora do `--dev` (que tem os gates do `estado.py`); `SENTINELA_GUARDIAO=0` desliga.

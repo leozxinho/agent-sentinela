@@ -1,6 +1,6 @@
 # Relatório final do sentinela
 
-Carregado pelo agente na hora de escrever o relatório da auditoria (sempre neste formato).
+Carregado pelo agente no fim da auditoria. **Não escreva o markdown à mão**: grave os dados em `.sentinela/auditoria.json` (ponto de partida: `python3 $S/relatorio.py schema`) e rode `python3 $S/relatorio.py montar .sentinela/auditoria.json`. O script valida, calcula a nota geral, as contagens, a linha "fora das áreas", a evolução e o `.achados.json`, e escreve o relatório neste formato. JSON reprovado: corrija os problemas listados e rode de novo. As seções abaixo dizem o que cada campo do JSON precisa conter.
 
 ## 1. Resumo executivo
 - Projeto, stack, modo (completo ou incremental com a base), **áreas escolhidas** e etapas executadas, puladas (com motivo) e fora das áreas escolhidas.
@@ -42,7 +42,7 @@ Termine perguntando ao usuário qual proposta ele quer seguir. **Não implemente
 - Próximos passos: `/security-review` antes do commit e `/code-review` após correções.
 
 ## Salvar e encerrar
-Salve o relatório em `.sentinela/auditorias/AAAA-MM-DD-HHMM.md` com o cabeçalho YAML de regras-comuns e informe o caminho. Confira com `python3 $S/guardiao.py verificar <caminho>` e corrija até APROVADO (no Claude Code o guardião também confere sozinho, por hook). Registre na trilha: `python3 $S/estado.py evento auditoria "<modo> nota=<nota> arquivo=<caminho>"`. Depois, `rm -f .sentinela/ativo`.
+Rode `python3 $S/relatorio.py montar .sentinela/auditoria.json` até APROVADO e informe o caminho impresso (ele já registra o evento `auditoria` na trilha e grava o `.achados.json`; o guardião confere o resultado). Depois, `rm -f .sentinela/ativo`.
 
 Se o usuário apontar um falso positivo ou um padrão do projeto que a auditoria não conhecia, proponha o registro na memória, dizendo o nível (projeto, time ou organização; regras-comuns, seção Memória).
 

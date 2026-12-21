@@ -1,0 +1,5 @@
+# Dependências de desenvolvimento do próprio sentinela (CI e testes). Os scripts usam só a biblioteca padrão;
+# PyYAML é opcional (check-openapi.py lê YAML, check-workflows.py, regras do codekb.py).
+pytest>=8
+pyyaml>=6
+ruff>=0.6

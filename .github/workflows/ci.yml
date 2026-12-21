@@ -32,7 +32,7 @@ jobs:
       - name: Dependências
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck jq
-          python -m pip install -q pytest pyyaml ruff
+          python -m pip install -q -r requirements-dev.txt
 
       - name: Lint Python
         run: ruff check .

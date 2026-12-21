@@ -100,7 +100,7 @@ Motivo da ordem: arquitetura e engenharia primeiro. Estrutura e simplicidade (9 
 Com `--diff`, leia `$S/../references/auditoria-diff.md` antes da Etapa 0 e siga-o (escopo, etapas e regras do modo incremental).
 
 ## Relatório final (sempre neste formato)
-Ao terminar as etapas, leia `$S/../references/relatorio.md` e escreva o relatório exatamente naquele formato: 1. Resumo executivo (com a visão estrutural), 2a. Arquitetura e engenharia, 2b. Código, 3. Vitórias rápidas, 4. Melhorias de arquitetura para decisão do usuário (revisadas pelo `revisor-independente`; escolhida, ofereça ADR), 5. Conclusão, e as instruções de salvar e encerrar.
+Ao terminar as etapas, leia `$S/../references/relatorio.md`, grave os dados em `.sentinela/auditoria.json` e gere o relatório com `python3 $S/relatorio.py montar` (nunca escreva o markdown à mão). Formato: 1. Resumo executivo (com a visão estrutural), 2a. Arquitetura e engenharia, 2b. Código, 3. Vitórias rápidas, 4. Melhorias de arquitetura para decisão do usuário (revisadas pelo `revisor-independente`; escolhida, ofereça ADR), 5. Conclusão, e as instruções de salvar e encerrar.
 
 ## Aplicar correções (somente se o pedido contiver `--fix`)
 - Exija git limpo (fora de `.sentinela/`); se não estiver, avise e pare.
