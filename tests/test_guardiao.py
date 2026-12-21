@@ -10,6 +10,7 @@ data: 2026-12-21T10:00
 modo: completo
 papeis: [qa]
 nota_geral: 7.0
+gerado_por: relatorio.py
 ---
 # Auditoria
 
@@ -106,27 +107,50 @@ def test_hook_skill_selecao_de_outra_execucao_nao_bloqueia(projeto):
     assert guardiao("hook-skill", entrada=entrada, cwd=projeto).returncode == 0
 
 
-def test_hook_relatorio_e_hook_fim(projeto):
+def test_verificar_exige_gerado_pelo_relatorio_py(tmp_path):
+    rel = tmp_path / "r.md"
+    rel.write_text(COMPLETO.replace("gerado_por: relatorio.py\n", ""))
+    r = guardiao("verificar", rel)
+    assert r.returncode == 1 and "escrito à mão" in r.stdout
+
+
+def test_hook_escrita_bloqueia_relatorio_a_mao(projeto):
     aud = projeto / ".sentinela" / "auditorias"
-    aud.mkdir()
+    for alvo, bloqueia in ((aud / "2026-12-21-1000.md", True), (aud / "2026-12-21-1000.achados.json", True),
+                           (projeto / ".sentinela" / "auditoria.json", False), (projeto / "app.py", False)):
+        for ferramenta in ("Write", "Edit"):
+            entrada = {"cwd": str(projeto), "tool_name": ferramenta, "tool_input": {"file_path": str(alvo)}}
+            r = guardiao("hook-escrita", entrada=entrada, cwd=projeto)
+            assert r.returncode == (2 if bloqueia else 0), (alvo, ferramenta)
+    assert trilha(projeto)[-1]["evento"] == "guardiao_escrita_bloqueada"
+    (projeto / ".sentinela" / "ativo").unlink()  # sentinela inativo: o time pode editar o histórico
+    entrada = {"cwd": str(projeto), "tool_name": "Write", "tool_input": {"file_path": str(aud / "x.md")}}
+    assert guardiao("hook-escrita", entrada=entrada, cwd=projeto).returncode == 0
+
+
+def test_hook_fim(projeto):
     fim = {"cwd": str(projeto), "agent_type": "sentinela:sentinela", "stop_hook_active": False}
     r = guardiao("hook-fim", entrada=fim, cwd=projeto)
     assert r.returncode == 2 and "nenhum relatório" in r.stderr
     assert guardiao("hook-fim", entrada=dict(fim, agent_type="Explore"), cwd=projeto).returncode == 0
     assert guardiao("hook-fim", entrada={"cwd": str(projeto)}, cwd=projeto).returncode == 0  # sem agent_type
-    rel = aud / "2026-12-21-1000.md"
-    rel.write_text(COMPLETO.replace("## 5. Conclusão", "## 5. Fim"))
-    salvar = {"cwd": str(projeto), "tool_name": "Write", "tool_input": {"file_path": str(rel)}}
-    r = guardiao("hook-relatorio", entrada=salvar, cwd=projeto)
-    assert r.returncode == 2 and "5. Conclusão" in r.stderr
-    assert guardiao("hook-fim", entrada=fim, cwd=projeto).returncode == 2
+    aud = projeto / ".sentinela" / "auditorias"
+    aud.mkdir()
+    (aud / "2026-12-21-0900.md").write_text(COMPLETO.replace("gerado_por: relatorio.py\n", ""))  # à mão
+    r = guardiao("hook-fim", entrada=fim, cwd=projeto)
+    assert r.returncode == 2 and "escrito à mão" in r.stderr and "auditoria.json" in r.stderr
     r = guardiao("hook-fim", entrada=dict(fim, stop_hook_active=True), cwd=projeto)  # segunda vez: libera
     assert r.returncode == 0 and trilha(projeto)[-1]["evento"] == "guardiao_encerrou_incompleto"
-    rel.write_text(COMPLETO)
-    assert guardiao("hook-relatorio", entrada=salvar, cwd=projeto).returncode == 0
-    assert guardiao("hook-fim", entrada=fim, cwd=projeto).returncode == 0
-    outro = dict(salvar, tool_input={"file_path": str(projeto / "app.py")})
-    assert guardiao("hook-relatorio", entrada=outro, cwd=projeto).returncode == 0
+    dados = json.loads(rodar("relatorio.py", "schema").stdout)
+    (projeto / ".sentinela" / "auditoria.json").write_text(json.dumps(dados))
+    time.sleep(0.01)
+    assert rodar("relatorio.py", "montar", ".sentinela/auditoria.json", cwd=projeto).returncode == 0
+    r = guardiao("hook-fim", entrada=fim, cwd=projeto)
+    assert r.returncode == 0, r.stderr
+    dados["papeis"] = ["inexistente"]  # dados mudaram depois do relatório e ficaram inválidos
+    (projeto / ".sentinela" / "auditoria.json").write_text(json.dumps(dados))
+    r = guardiao("hook-fim", entrada=fim, cwd=projeto)
+    assert r.returncode == 2 and "'papeis' vazio ou com área desconhecida" in r.stderr
 
 
 def test_hook_nao_age_no_dev(projeto):

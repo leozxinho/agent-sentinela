@@ -26,11 +26,17 @@ sys.dont_write_bytecode = True  # importa papeis.py sem deixar __pycache__ na pa
 AQUI = Path(__file__).resolve().parent
 SEVS = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 NIVEIS = ["arquitetura", "engenharia", "codigo"]
-AREAS = ["regressao", "bugs", "seguranca", "api", "testes", "performance", "observabilidade", "simplicidade",
-         "arquitetura", "frontend", "seo", "ux", "devops"]
-ROTULO_AREA = {"regressao": "Regressão", "bugs": "Bugs", "seguranca": "Segurança", "api": "API", "testes": "Testes",
-               "performance": "Performance", "observabilidade": "Observabilidade", "simplicidade": "Simplicidade",
-               "arquitetura": "Arquitetura", "frontend": "Frontend", "seo": "SEO", "ux": "UX", "devops": "DevOps"}
+
+
+def _areas():
+    """Áreas e rótulos na ordem das etapas, lidos de references/papeis.json (fonte única)."""
+    etapas = json.loads((AQUI.parent / "references" / "papeis.json").read_text(encoding="utf-8"))["etapas"]
+    return {e["area"]: e.get("rotulo_area") or e["nome"]
+            for _, e in sorted(etapas.items(), key=lambda kv: int(kv[0])) if e.get("area")}
+
+
+ROTULO_AREA = _areas()
+AREAS = list(ROTULO_AREA)
 PESO_DOBRADO = {"arquitetura", "simplicidade", "testes", "observabilidade"}
 COM_LINHA = re.compile(r":\d+")
 

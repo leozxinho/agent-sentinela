@@ -1,5 +1,5 @@
 {
-  "description": "Bloqueia acesso a banco enquanto o sentinela está ativo; no --dev, bloqueia escrita de código antes da etapa 4 e registra as respostas do usuário para validar aprovações; no início da sessão, carrega o steering do sentinela (persona de mentor + verificação de impacto); o guardião bloqueia skill fora das áreas escolhidas e não deixa o agente encerrar sem relatório completo.",
+  "description": "Bloqueia acesso a banco enquanto o sentinela está ativo; no --dev, bloqueia escrita de código antes da etapa 4 e registra as respostas do usuário para validar aprovações; no início da sessão, carrega o steering do sentinela (persona de mentor + verificação de impacto); o guardião bloqueia skill fora das áreas escolhidas e o relatório só sai do relatorio.py, e o agente não encerra sem relatório completo.",
   "hooks": {
     "PreToolUse": [
       {
@@ -31,6 +31,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/guardiao.py\" hook-escrita",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -51,16 +61,6 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/estado.py\" hook-turno",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/sentinela/scripts/guardiao.py\" hook-relatorio",
             "timeout": 10
           }
         ]

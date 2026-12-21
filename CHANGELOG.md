@@ -1,5 +1,10 @@
 # Changelog
 
+## Não lançado
+
+- **O relatório só sai do `relatorio.py`**: o guardião bloqueia Write/Edit em `.sentinela/auditorias/` (`hook-escrita`, PreToolUse) e o `hook-fim` recusa relatório sem `gerado_por: relatorio.py` ou com `.sentinela/auditoria.json` inválido. `guardiao.py verificar` também exige o `gerado_por`. Sai o `hook-relatorio` (PostToolUse), que ficou sem uso.
+- **Áreas e rótulos numa fonte só**: `relatorio.py` lê de `references/papeis.json` (campo `rotulo_area` de cada etapa) em vez de ter a lista no código.
+
 ## 2.11.0
 
 - **Relatório gerado a partir de dados (`relatorio.py`)**: o agente grava `.sentinela/auditoria.json` e `relatorio.py montar` valida e escreve o markdown. Nota geral (peso 2 em Arquitetura, Simplicidade, Testes e Observabilidade; CRITICAL limita a 6), contagens por criticidade e nível, "fora das áreas escolhidas", "Corrigir já", limite de LOW, evolução contra a auditoria anterior e o `.achados.json` saem do script, da mesma fonte; antes, o modelo escrevia tudo à mão e cabeçalho e `.achados.json` podiam divergir. Etapa fora das áreas marcada como executada é recusada.

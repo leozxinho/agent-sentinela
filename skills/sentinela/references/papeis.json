@@ -9,67 +9,80 @@
     "1": {
       "nome": "Regressões das mudanças recentes",
       "skill": "regression-tester",
-      "area": "regressao"
+      "area": "regressao",
+      "rotulo_area": "Regressão"
     },
     "2": {
       "nome": "Bugs",
       "skill": "bug-hunter",
-      "area": "bugs"
+      "area": "bugs",
+      "rotulo_area": "Bugs"
     },
     "3": {
       "nome": "Segurança",
       "skill": "security-auditor",
-      "area": "seguranca"
+      "area": "seguranca",
+      "rotulo_area": "Segurança"
     },
     "4": {
       "nome": "Rotas de API",
       "skill": "api-route-tester",
-      "area": "api"
+      "area": "api",
+      "rotulo_area": "API"
     },
     "5": {
       "nome": "Qualidade dos testes",
       "skill": "test-coverage-auditor",
-      "area": "testes"
+      "area": "testes",
+      "rotulo_area": "Testes"
     },
     "6": {
       "nome": "Performance",
       "skill": "performance-auditor",
-      "area": "performance"
+      "area": "performance",
+      "rotulo_area": "Performance"
     },
     "7": {
       "nome": "Observabilidade e resiliência",
       "skill": "observability-auditor",
-      "area": "observabilidade"
+      "area": "observabilidade",
+      "rotulo_area": "Observabilidade"
     },
     "8": {
       "nome": "Complexidade desnecessária",
       "skill": "anti-overengineering",
-      "area": "simplicidade"
+      "area": "simplicidade",
+      "rotulo_area": "Simplicidade"
     },
     "9": {
       "nome": "Arquitetura",
       "skill": "architecture-auditor",
-      "area": "arquitetura"
+      "area": "arquitetura",
+      "rotulo_area": "Arquitetura"
     },
     "10": {
       "nome": "Frontend",
       "skill": "frontend-auditor",
-      "area": "frontend"
+      "area": "frontend",
+      "rotulo_area": "Frontend"
     },
     "11": {
       "nome": "SEO",
       "skill": "seo",
-      "area": "seo"
+      "area": "seo",
+      "rotulo_area": "SEO"
     },
     "12": {
       "nome": "UX e usabilidade",
       "skill": "ux-auditor",
-      "area": "ux"
+      "area": "ux",
+      "rotulo_area": "UX"
     },
     "13": {
       "nome": "Entrega e infraestrutura",
       "skill": "devops-auditor",
-      "area": "devops"
+      "area": "devops",
+      "rotulo_area": "DevOps"
     }
   },
   "papeis": {

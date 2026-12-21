@@ -6,9 +6,11 @@ revisor-independente), só se o combinado foi cumprido.
 Uso:
   guardiao.py verificar <relatorio.md> [--papeis ids]   confere o relatório; 0 ok | 1 problemas | 2 uso inválido
   guardiao.py hook-skill      (PreToolUse em Skill/Read) bloqueia skill do sentinela fora das áreas escolhidas
-  guardiao.py hook-relatorio  (PostToolUse em Write/Edit) confere o relatório salvo em .sentinela/auditorias/
+  guardiao.py hook-escrita    (PreToolUse em Write/Edit) bloqueia escrever à mão em .sentinela/auditorias/: o
+                              relatório e o .achados.json só saem do relatorio.py montar
   guardiao.py hook-fim        (SubagentStop) não deixa o agente sentinela encerrar sem relatório ou com
-                              relatório incompleto (uma vez: na segunda tentativa, libera e registra)
+                              relatório incompleto, escrito à mão ou com .sentinela/auditoria.json inválido
+                              (uma vez: na segunda tentativa, libera e registra)
 
 Os hooks só agem com o sentinela ativo (.sentinela/ativo com menos de 12 h), fora do pipeline --dev (que tem
 os gates do estado.py) e, no hook-skill, só quando .sentinela/papeis.json foi gravado nesta execução (mais novo
@@ -16,7 +18,11 @@ que .sentinela/ativo). Bloqueios e liberações vão para .sentinela/audit.jsonl
 SENTINELA_GUARDIAO=0. Qualquer erro de leitura nos hooks: saída 0 (o guardião nunca trava o trabalho por falha
 própria).
 
-Relatório (references/relatorio.md): seções 1, 2a, 2b, 3 e 5 (e 4 com a área Arquiteto); nota geral; cada
+Limite: escrita pelo Bash (cat >, tee) não passa pelo hook-escrita; o hook-fim pega o relatório sem
+"gerado_por: relatorio.py" no cabeçalho.
+
+Relatório (references/relatorio.md): gerado pelo relatorio.py (cabeçalho "gerado_por: relatorio.py");
+seções 1, 2a, 2b, 3 e 5 (e 4 com a área Arquiteto); nota geral; cada
 etapa das áreas citada no resumo executivo (executada ou pulada com motivo); linha "fora das áreas escolhidas" quando não são
 todas; cada linha das tabelas de achados com evidência (2b: arquivo:linha; 2a: arquivo ou pasta).
 """
@@ -164,6 +170,9 @@ def linhas_de_tabela(linhas):
 
 def verificar_texto(texto, ids=None):
     problemas = []
+    if not re.match(r"---\n.*?^gerado_por:\s*relatorio\.py\s*$.*?\n---", texto, re.S | re.M):
+        problemas.append("relatório escrito à mão: gere com 'relatorio.py montar .sentinela/auditoria.json' "
+                         "(cabeçalho 'gerado_por: relatorio.py')")
     ids = ids or papeis_do_cabecalho(texto)
     res = resolver(ids) if ids else None
     plano = sem_acento(texto)
@@ -258,11 +267,11 @@ def hook_skill():
 
 def caminho_relatorio(d):
     ti = d.get("tool_input") or {}
-    caminho = str(ti.get("file_path") or ti.get("path") or "") if isinstance(ti, dict) else ""
-    return caminho if re.search(r"(?:^|/)\.sentinela/auditorias/[^/]+\.md$", caminho) else None
+    caminho = str(ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or "") if isinstance(ti, dict) else ""
+    return caminho if re.search(r"(?:^|/)\.sentinela/auditorias/[^/]+\.(?:md|json)$", caminho) else None
 
 
-def hook_relatorio():
+def hook_escrita():
     ctx = contexto_hook()
     if not ctx:
         return 0
@@ -270,20 +279,24 @@ def hook_relatorio():
     caminho = caminho_relatorio(d)
     if not caminho:
         return 0
-    if not os.path.isabs(caminho):
-        caminho = os.path.join(d.get("cwd") or os.getcwd(), caminho)
-    try:
-        problemas = verificar_texto(Path(caminho).read_text(encoding="utf-8", errors="replace"))
-    except OSError:
-        return 0
-    rel = os.path.relpath(caminho, raiz)
-    if not problemas:
-        registrar(raiz, "guardiao_relatorio_ok", rel)
-        return 0
-    registrar(raiz, "guardiao_relatorio_incompleto", f"{rel}: {len(problemas)} problema(s)")
-    print("O guardião do sentinela conferiu o relatório e falta:\n- " + "\n- ".join(problemas)
-          + "\nCorrija o arquivo antes de encerrar.", file=sys.stderr)
+    registrar(raiz, "guardiao_escrita_bloqueada", caminho)
+    print("BLOQUEADO pelo guardião do sentinela: o relatório e o .achados.json não são escritos à mão. Grave os "
+          "dados em .sentinela/auditoria.json (exemplo: 'relatorio.py schema') e rode 'relatorio.py montar "
+          ".sentinela/auditoria.json'; ele valida, calcula nota, contagens e evolução e grava os dois arquivos.",
+          file=sys.stderr)
     return 2
+
+
+def validar_dados(raiz):
+    """Problemas do .sentinela/auditoria.json segundo o relatorio.py (fonte do relatório)."""
+    arq = Path(raiz) / ".sentinela" / "auditoria.json"
+    spec = importlib.util.spec_from_file_location("relatorio", AQUI / "relatorio.py")
+    rel = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rel)
+    dados, erro = rel.carregar_json(arq)
+    if erro:
+        return [f".sentinela/auditoria.json: {erro}"]
+    return [f".sentinela/auditoria.json: {p}" for p in rel.validar(dados)[0]]
 
 
 def relatorio_desta_execucao(raiz, inicio):
@@ -307,7 +320,7 @@ def hook_fim():
         problemas = ["nenhum relatório salvo em .sentinela/auditorias/ nesta execução (references/relatorio.md, "
                      "'Salvar e encerrar')"]
     else:
-        problemas = verificar_texto(rel.read_text(encoding="utf-8", errors="replace"))
+        problemas = verificar_texto(rel.read_text(encoding="utf-8", errors="replace")) + validar_dados(raiz)
     if not problemas:
         return 0
     if d.get("stop_hook_active"):  # já bloqueado uma vez: libera para não prender o agente em laço
@@ -324,7 +337,7 @@ def main():
     cmd = args[0] if args else ""
     if cmd == "verificar":
         return cmd_verificar(args[1:])
-    hooks = {"hook-skill": hook_skill, "hook-relatorio": hook_relatorio, "hook-fim": hook_fim}
+    hooks = {"hook-skill": hook_skill, "hook-escrita": hook_escrita, "hook-fim": hook_fim}
     if cmd in hooks:
         try:
             return hooks[cmd]()
