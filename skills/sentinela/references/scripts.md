@@ -6,7 +6,7 @@ Os scripts ficam em `../sentinela/scripts/` a partir do diretório de qualquer s
 - `check-imports.sh [dir...]`: gate da regra de dependência. Saída 0 aprovado, 1 reprovado, 3 sem camadas.
 - `check-openapi.py <arquivo>`: gate do contrato OpenAPI. Saída 0 aprovado, 1 reprovado, 2 arquivo inválido.
 - `changed-files.sh [base]`: arquivos alterados para o modo `--diff`.
-- `doctor.sh`: diagnóstico de dependências, instalações e estado de `.sentinela/`. Rode quando um hook não agir como esperado.
+- `doctor.sh`: diagnóstico de plataforma (Windows sem WSL reprova), dependências (`python3` 3.10+), instalações e estado de `.sentinela/`. Rode quando um hook não agir como esperado.
 - `estado.py`: máquina de estados e trilha do `--dev` (init, config teste|contrato, gate (roda as verificações da etapa; `ok --manual "<motivo>"`), pedir-aprovacao, aprovar, pular, avancar, status), `ativar`/`encerrar` (liga e desliga os hooks) e `verificar-trilha` (cadeia de hashes do `audit.jsonl`; aponta a primeira linha alterada). `estado.json` e `turno-usuario` são assinados com HMAC (chave em `~/.sentinela/chave`); assinatura que não confere: recusa e registra `estado_adulterado`. Saída 0 ok, 1 recusado, 2 uso inválido.
 - `_comum.py`: módulo comum (chave e HMAC, trilha em cadeia, arquivos de controle); `_comum.py registrar <pasta .sentinela> <evento> [detalhe]` é usado pelo `block-db.sh`.
 - `check-openapi-diff.py <contrato> [base] [--base-arquivo arq] [--json]`: quebra de contrato contra a base (merge-base, via git worktree) ou contra outro arquivo. Usa o `oasdiff` se instalado; senão, comparação interna. Lê `api-consumers.yaml` (lista de `rota` + `consumidores`) para dizer quem quebra. `--rota "<MÉTODO /path>"` filtra por rota. Saída 0 sem quebra, 1 quebra, 2 erro.

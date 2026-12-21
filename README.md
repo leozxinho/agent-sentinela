@@ -103,6 +103,16 @@ O sentinela adapta práticas do [AI-DLC](https://github.com/awslabs/aidlc-workfl
 
 Do [Caveman](https://github.com/JuliusBrussee/caveman) (Apache-2.0), reescritas em português: as disciplinas de execução do `--dev` (`migration`, `verify-and-stop`, `surgical-patch`, `safe-refactor`, `lean-build`, `caveman-commit`), o perfil `migracao` e o modo `--curto` do `pr-review` (`caveman-review`). Créditos e alterações em `NOTICE`.
 
+## Plataformas
+
+| Sistema | Situação | O que precisa |
+|---|---|---|
+| Linux | suportado (CI) | `bash`, `python3` 3.10+, `git`; `jq` e PyYAML opcionais (sem `jq` os hooks leem o payload com `python3`) |
+| macOS | suportado | o `bash` do sistema (3.2) serve; `python3` 3.10+ (Homebrew ou python.org), `git`; `jq` e PyYAML opcionais (`brew install jq`, `pip3 install pyyaml`) |
+| Windows | só com WSL | instale o WSL e rode o Claude Code ou o Kiro dentro dele, com as dependências do Linux. Git Bash, MSYS e Cygwin não são suportados: os hooks dependem de bash, caminhos POSIX e trava de arquivo da trilha |
+
+`bash skills/sentinela/scripts/doctor.sh` confere a plataforma, as versões e as dependências.
+
 ## Instalação (plugin, recomendado)
 
 ```bash
@@ -255,7 +265,7 @@ Exemplo de `ignore.yml`: `skills/sentinela/references/aceites.md`. Formato do hi
 | `perfil.py ler\|salvar\|apagar` | Perfil de mentoria do steering (`~/.mentor-agent/profile.json`: `user_name`, `agent_name`, `dynamic`). Nomes validados (1 a 40 caracteres) |
 | `check-trace.py .sentinela/<feature> [--spec]` | Gate de rastreabilidade: requisito (`R1`) e não funcional com meta (`RNF1`) → critério (`CA1 (R1)`) → teste no `testes.md`; rota do `openapi.yaml` sem requisito reprova; afirmação do diagnóstico sem origem e suposições viram aviso. `--spec` confere só o spec (etapas 2 e 3). 0 aprovado, 1 reprovado, 2 spec sem IDs |
 | `changed-files.sh [base]` | Arquivos alterados para `--diff` |
-| `doctor.sh` | Diagnóstico: dependências (`python3`, `jq`, PyYAML, `git`), instalações desatualizadas ou duplicadas (plugin, manual, Kiro) e estado do projeto (`.gitignore`, marcador vencido, trilha, `ignore.yml` vencido). 0 ok, 1 falha |
+| `doctor.sh` | Diagnóstico: plataforma (bash, Windows sem WSL reprova), dependências (`python3` 3.10+, `jq`, PyYAML, `git`), instalações desatualizadas ou duplicadas (plugin, manual, Kiro) e estado do projeto (`.gitignore`, marcador vencido, trilha, `ignore.yml` vencido). 0 ok, 1 falha |
 | `block-db.sh` | Hook PreToolUse que bloqueia acesso a banco |
 | `guard-escrita.py` | Hook PreToolUse (Write/Edit/Bash) que bloqueia escrita de código nas etapas 1 a 3 do `--dev`, escrita em artefato congelado e qualquer mudança nos arquivos de controle de `.sentinela/` |
 

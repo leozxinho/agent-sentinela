@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Diagnóstico do sentinela: dependências, instalações (plugin, manual, Kiro) e estado do projeto atual.
+# Diagnóstico do sentinela: plataforma (bash, Windows sem WSL), dependências, instalações (plugin, manual,
+# Kiro) e estado do projeto atual.
 # Uso: doctor.sh            (na raiz do projeto auditado, ou no repositório do sentinela)
 # Saída: 0 tudo certo ou só avisos | 1 alguma FALHA
 set -u
@@ -10,8 +11,22 @@ ok()    { echo "ok     $*"; }
 aviso() { echo "AVISO  $*"; }
 falha() { echo "FALHA  $*"; falhas=$((falhas + 1)); }
 
+echo "== Plataforma"
+ok "bash ${BASH_VERSION:-?}"
+sistema="$(uname -s 2>/dev/null || echo desconhecido)"
+case "$sistema" in
+  MINGW*|MSYS*|CYGWIN*)
+    falha "$sistema: Windows sem WSL não é suportado (hooks em bash, caminhos POSIX, trava de arquivo da trilha). Use o WSL: https://learn.microsoft.com/windows/wsl/install" ;;
+  Linux)
+    if [ -n "${WSL_DISTRO_NAME:-}" ]; then ok "Linux (WSL: $WSL_DISTRO_NAME)"; else ok "Linux"; fi ;;
+  Darwin) ok "macOS" ;;
+  *) aviso "$sistema: plataforma não testada (suportadas: Linux, macOS e Windows com WSL)" ;;
+esac
+
 echo "== Dependências"
-if command -v python3 >/dev/null 2>&1; then ok "python3 $(python3 -c 'import sys; print(sys.version.split()[0])')"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then ok "python3 $(python3 -c 'import sys; print(sys.version.split()[0])')"
+  else falha "python3 $(python3 -c 'import sys; print(sys.version.split()[0])') é antigo: os scripts exigem 3.10 ou mais novo"; fi
 else falha "python3 ausente: estado.py, guard-escrita.py e os gates não funcionam"; fi
 if command -v jq >/dev/null 2>&1; then ok "jq"
 elif command -v python3 >/dev/null 2>&1; then ok "jq ausente; os hooks usam python3"
