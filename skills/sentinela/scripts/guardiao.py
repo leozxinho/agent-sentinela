@@ -31,7 +31,6 @@ import json
 import os
 import re
 import sys
-import time
 import unicodedata
 from pathlib import Path
 
@@ -76,26 +75,6 @@ def skills_do_sentinela():
 
 
 # ------------------------------------------------------------------ estado do projeto
-def achar_raiz(cwd):
-    d = os.path.abspath(cwd)
-    while True:
-        if os.path.isdir(os.path.join(d, ".sentinela")):
-            return d
-        pai = os.path.dirname(d)
-        if pai == d:
-            return None
-        d = pai
-
-
-def hora_ativo(raiz):
-    """Hora de criação de .sentinela/ativo se tiver menos de 12 h; senão None."""
-    try:
-        criado = int(re.sub(r"\D", "", open(os.path.join(raiz, ".sentinela", "ativo")).read()[:20]))
-    except (OSError, ValueError):
-        return None
-    return criado if time.time() - criado < 43200 else None
-
-
 def em_dev(raiz):
     """Pipeline --dev em andamento: os gates do estado.py governam, não o guardião."""
     try:
@@ -122,10 +101,10 @@ def contexto_hook():
         d = json.load(sys.stdin)
     except Exception:
         return None
-    raiz = achar_raiz(d.get("cwd") or os.getcwd())
+    raiz = comum.achar_sentinela(d.get("cwd") or os.getcwd())
     if not raiz:
         return None
-    inicio = hora_ativo(raiz)
+    inicio = comum.ativo(raiz)
     if inicio is None or em_dev(raiz):
         return None
     return d, raiz, inicio

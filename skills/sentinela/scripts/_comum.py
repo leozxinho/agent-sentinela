@@ -17,6 +17,7 @@ import re
 import secrets
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -26,6 +27,7 @@ except ImportError:  # Windows sem WSL: grava sem trava (escrita concorrente na 
     fcntl = None
 
 CONTROLE = ("ativo", "atual", "turno-usuario", "audit.jsonl")
+VALIDADE_ATIVO = 43200  # 12 h: execução abandonada não trava o projeto
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 
 
@@ -50,6 +52,16 @@ def achar_sentinela(cwd):
         if pai == d:
             return None
         d = pai
+
+
+def ativo(raiz):
+    """Hora de criação de <raiz>/.sentinela/ativo se tiver menos de 12 h; senão None (inativo ou vencido)."""
+    try:
+        with open(os.path.join(raiz, ".sentinela", "ativo"), encoding="utf-8") as f:
+            criado = int(re.sub(r"\D", "", f.read()[:20]))
+    except (OSError, ValueError):
+        return None
+    return criado if time.time() - criado < VALIDADE_ATIVO else None
 
 
 def achar_raiz(cwd):

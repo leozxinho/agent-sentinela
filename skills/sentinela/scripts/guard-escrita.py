@@ -35,7 +35,6 @@ import os
 import re
 import shlex
 import sys
-import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -67,37 +66,6 @@ INLINE = [  # escrita com caminho literal em código inline
 ]
 INTENCAO_INLINE = re.compile(r"""\bopen\([^)]*,\s*['"][^'"]*[wax+]|writeFileSync|writeFile\(|appendFile|"""
                              r"write_text|write_bytes|\bos\.(?:remove|unlink)\(|shutil\.rmtree|File\.write")
-
-
-def achar_raiz(cwd):
-    d = os.path.abspath(cwd)
-    while True:
-        if os.path.isfile(os.path.join(d, ".sentinela", "atual")):
-            return d
-        pai = os.path.dirname(d)
-        if pai == d:
-            return None
-        d = pai
-
-
-def achar_projeto(cwd):
-    """Pasta mais próxima, acima de cwd, que tem .sentinela/ (com ou sem feature em andamento)."""
-    d = os.path.abspath(cwd)
-    while True:
-        if os.path.isdir(os.path.join(d, ".sentinela")):
-            return d
-        pai = os.path.dirname(d)
-        if pai == d:
-            return None
-        d = pai
-
-
-def ativo(raiz):
-    try:
-        criado = int(re.sub(r"\D", "", open(os.path.join(raiz, ".sentinela", "ativo")).read()[:20]))
-    except (OSError, ValueError):
-        return False
-    return time.time() - criado < 43200
 
 
 class ComandoIlegivel(Exception):
@@ -417,7 +385,7 @@ def controle(ti, cwd):
     if any(comum.menciona_chave(p, cwd) for p in palavras):
         return None, ("a chave do HMAC e o marcador de instalação do sentinela (~/.sentinela/) não podem ser lidos "
                       "nem alterados pelo agente")
-    projeto = achar_projeto(cwd)
+    projeto = comum.achar_sentinela(cwd)
     if not projeto:
         return None, None
     try:
@@ -447,8 +415,8 @@ def main():
             registrar(projeto, "controle_bloqueado", None, None, motivo.split(" é arquivo")[0])
         print(f"BLOQUEADO pelo sentinela: {motivo}", file=sys.stderr)
         return 2
-    raiz = achar_raiz(cwd)
-    if not raiz or not ativo(raiz):
+    raiz = comum.achar_sentinela(cwd)  # o .sentinela/ mais próximo decide (subprojeto com o seu próprio)
+    if not raiz or not os.path.isfile(os.path.join(raiz, ".sentinela", "atual")) or not comum.ativo(raiz):
         return 0
     try:
         with open(os.path.join(raiz, ".sentinela", "atual"), encoding="utf-8") as f:

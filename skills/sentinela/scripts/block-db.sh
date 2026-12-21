@@ -49,12 +49,16 @@ case "$agent" in *sentinela*) ativo=1 ;; esac
 
 if [ "$ativo" = 0 ] && [ -n "$cwd" ]; then
   dir="$cwd"
+  # mesma regra do _comum.py: o .sentinela/ mais próximo decide (subprojeto com o seu próprio, inativo, não
+  # herda o ativo do projeto de fora); ativo vale por 12 h.
   while [ -n "$dir" ] && [ "$dir" != "/" ]; do
-    marker="$dir/.sentinela/ativo"
-    if [ -f "$marker" ]; then
-      criado="$(head -c 20 "$marker" | tr -dc '0-9')"
-      agora="$(date +%s)"
-      if [ -n "$criado" ] && [ $((agora - criado)) -lt 43200 ]; then ativo=1; fi
+    if [ -d "$dir/.sentinela" ]; then
+      marker="$dir/.sentinela/ativo"
+      if [ -f "$marker" ]; then
+        criado="$(head -c 20 "$marker" | tr -dc '0-9')"
+        agora="$(date +%s)"
+        if [ -n "$criado" ] && [ $((agora - criado)) -lt 43200 ]; then ativo=1; fi
+      fi
       break
     fi
     dir="$(dirname "$dir")"

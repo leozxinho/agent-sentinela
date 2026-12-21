@@ -718,16 +718,10 @@ def cmd_hook_turno(_):
         cwd = json.load(sys.stdin).get("cwd") or os.getcwd()
     except Exception:
         cwd = os.getcwd()
-    d = os.path.abspath(cwd)
-    while True:
-        if os.path.isfile(os.path.join(d, RAIZ, "atual")):
-            with open(os.path.join(d, RAIZ, "turno-usuario"), "w", encoding="utf-8") as f:
-                f.write(comum.texto_turno(d, time.time()))
-            break
-        pai = os.path.dirname(d)
-        if pai == d:
-            break
-        d = pai
+    d = comum.achar_sentinela(cwd)
+    if d and os.path.isfile(os.path.join(d, RAIZ, "atual")):
+        with open(os.path.join(d, RAIZ, "turno-usuario"), "w", encoding="utf-8") as f:
+            f.write(comum.texto_turno(d, time.time()))
     sys.exit(0)
 
 
@@ -773,7 +767,7 @@ def cmd_encerrar(args):
     elif args:
         sair(__doc__, 2)
     import guardiao
-    inicio = guardiao.hora_ativo(raiz)
+    inicio = comum.ativo(raiz)
     if inicio is None:
         detalhe = "marcador vencido (mais de 12 h)"
     elif execucao_dev(raiz, inicio):
@@ -808,11 +802,9 @@ def cmd_statusline(_):
     except Exception:
         cwd = os.getcwd()
     try:
-        pasta = os.path.abspath(cwd)
-        while not os.path.isfile(os.path.join(pasta, RAIZ, "atual")):
-            if os.path.dirname(pasta) == pasta:
-                return
-            pasta = os.path.dirname(pasta)
+        pasta = comum.achar_sentinela(cwd)
+        if not pasta or not os.path.isfile(os.path.join(pasta, RAIZ, "atual")):
+            return
         slug = open(os.path.join(pasta, RAIZ, "atual"), encoding="utf-8").read().strip()
         if not comum.slug_valido(slug):
             return

@@ -441,7 +441,8 @@ def carregar_json(caminho):
 
 
 def cmd_montar(args, so_validar=False):
-    opcoes = {"--dir": str(Path(".sentinela") / "auditorias"), "--data": None}
+    sentinela = Path(comum.achar_raiz(Path.cwd())) / ".sentinela"
+    opcoes = {"--dir": str(sentinela / "auditorias"), "--data": None}
     resto = []
     i = 0
     while i < len(args):
@@ -487,7 +488,7 @@ def cmd_montar(args, so_validar=False):
                                                 encoding="utf-8")
     (pasta / f"{nome}.md").write_text(md, encoding="utf-8")
     caminho = pasta / f"{nome}.md"
-    comum.registrar(".sentinela", "auditoria", commit=commit(),
+    comum.registrar(str(sentinela), "auditoria", commit=commit(),
                     detalhe=f"{dados['modo']} nota={'null' if nota is None else f'{nota:g}'} arquivo={caminho}")
     print(f"Relatório: {caminho}")
     print(f"Achados (SARIF: sarif.py): {pasta / f'{nome}.achados.json'}")
