@@ -15,6 +15,7 @@ import json
 import os
 import re
 import secrets
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -36,6 +37,34 @@ def msg_slug(slug):
     return (f"slug inválido: {slug!r}. Use de 1 a 64 caracteres: letras minúsculas, números e hífen, começando por "
             "letra ou número (ex.: cadastro-camera).")
 ZERO = "0" * 64
+
+
+# ------------------------------------------------------------------ raiz do projeto
+def achar_sentinela(cwd):
+    """Pasta mais próxima, de cwd para cima, que tem .sentinela/; None se nenhuma."""
+    d = os.path.abspath(cwd)
+    while True:
+        if os.path.isdir(os.path.join(d, ".sentinela")):
+            return d
+        pai = os.path.dirname(d)
+        if pai == d:
+            return None
+        d = pai
+
+
+def achar_raiz(cwd):
+    """Raiz do projeto: a pasta com .sentinela/ mais próxima acima; senão a raiz do git; senão o próprio cwd."""
+    achada = achar_sentinela(cwd)
+    if achada:
+        return achada
+    try:
+        r = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, text=True,
+                           timeout=5, check=False)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return os.path.abspath(cwd)
 
 
 # ------------------------------------------------------------------ chave e HMAC

@@ -4,7 +4,8 @@
 O avanço entre etapas é decidido por este script, não pelo modelo: uma etapa só avança com o
 gate aprovado e, nas etapas com aprovação, com uma resposta do usuário registrada DEPOIS do pedido.
 
-Uso (na raiz do projeto):
+Uso (em qualquer pasta do projeto: a raiz é a pasta com .sentinela/ mais próxima acima, senão a raiz do
+git, senão a pasta atual; caminhos de arquivo nos argumentos são relativos à pasta atual):
   estado.py init <slug> [--perfil feature|express|bugfix|refactor|security-patch|infra] [--from N]
   estado.py status [slug]
   estado.py config <slug> teste "<comando>"         (comando de teste; {testes} = ids do testes.md na etapa 4)
@@ -76,6 +77,7 @@ MAX_RODADAS = 3
 MAX_VOLTAS = 3
 VOLTAS_PERMITIDAS = {4, 5}
 RAIZ = ".sentinela"
+CWD_ORIGINAL = os.getcwd()
 S = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -94,6 +96,11 @@ def commit():
 
 def auditar(evento, slug=None, etapa=None, detalhe=None, raiz=RAIZ, **extra):
     comum.registrar(raiz, evento, slug=slug, etapa=etapa, detalhe=detalhe, commit=commit(), **extra)
+
+
+def do_usuario(caminho_arg):
+    """Caminho dado pelo usuário (relativo à pasta onde ele rodou o comando) como relativo à raiz do projeto."""
+    return os.path.relpath(os.path.abspath(os.path.join(CWD_ORIGINAL, caminho_arg)))
 
 
 def caminho(slug):
@@ -265,10 +272,10 @@ def cmd_config(args):
         cfg["teste"] = " ".join(args[2:])
     else:
         resto = args[3:]
-        cfg["contrato"] = args[2]
+        cfg["contrato"] = do_usuario(args[2])
         cfg.pop("contrato_base", None)
         if resto[:1] == ["--base-arquivo"] and len(resto) == 2:
-            cfg["contrato_base"] = resto[1]
+            cfg["contrato_base"] = do_usuario(resto[1])
         elif resto:
             sair(__doc__, 2)
     salvar(e)
@@ -568,7 +575,7 @@ def cmd_revisar(args):
     resumo, arquivos = args[2], args[3:]
     hashes = {}
     for a in arquivos:
-        a = os.path.normpath(a)
+        a = do_usuario(a)
         if a.startswith("..") or os.path.isabs(a):
             sair(f"RECUSADO: artefato fora do projeto: {a}", 2)
         h = hash_arquivo(a)
@@ -785,7 +792,7 @@ def cmd_encerrar(args):
 
 
 def cmd_verificar_trilha(args):
-    arq = args[0] if args else os.path.join(RAIZ, "audit.jsonl")
+    arq = os.path.join(CWD_ORIGINAL, args[0]) if args else os.path.join(RAIZ, "audit.jsonl")
     total, legado, problema = comum.verificar_trilha(arq)
     if problema:
         sair(f"ADULTERADA: {arq}, linha {problema[0]}: {problema[1]}.")
@@ -839,4 +846,6 @@ COMANDOS = {"init": cmd_init, "status": cmd_status, "gate": cmd_gate, "config": 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:
         sair(__doc__, 2)
+    if sys.argv[1] not in ("hook-turno", "statusline"):  # hooks acham a raiz pelo cwd do payload
+        os.chdir(comum.achar_raiz(CWD_ORIGINAL))
     COMANDOS[sys.argv[1]](sys.argv[2:])
